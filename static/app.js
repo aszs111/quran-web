@@ -13,6 +13,7 @@ const store = {
 };
 let mode = store.get('mode', 'pages'); // pages | text
 const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const ARN = n => AR(Math.round(n).toLocaleString('en')).replace(/,/g, '٬');
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad3 = n => String(n).padStart(3, '0');
 
@@ -378,6 +379,9 @@ const dayAdd = (iso, k) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.
 const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 const niceDate = iso => { const d = new Date(iso + 'T12:00:00'); return `${DAYNAMES[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
 const DAYNAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+// عدد أحرف كل صفحة (٦٠٤) لعداد «من قرأ حرفًا من كتاب الله»
+let PL = null; getJSON('data/page_letters.json').then(v => { PL = v; }).catch(() => {});
+const LETTERS_STEP = 10000;
 function wirdSave() { store.set('wirdPlan', W.plan); store.set('wirdLog', W.log); store.set('wirdKhatmas', W.khatmas); }
 ['scroll', 'pointerdown'].forEach(ev => document.addEventListener(ev, () => { W.lastAct = Date.now(); }, { passive: true, capture: true }));
 
@@ -393,7 +397,7 @@ setInterval(() => {
   const t = today(); const L0 = W.log[t] ||= { secs: 0, pages: {} };
   const before = L0.pages[p] || 0;
   L0.secs += TICK; L0.pages[p] = before + TICK;
-  if (before < WIRD_READ_SECS && L0.pages[p] >= WIRD_READ_SECS) checkCrown();
+  if (before < WIRD_READ_SECS && L0.pages[p] >= WIRD_READ_SECS) { checkCrown(); checkLetters(); }
   // تقليم السجل: نبقي ١٢٠ يومًا
   const keys = Object.keys(W.log).sort(); while (keys.length > 120) delete W.log[keys.shift()];
   wirdSave();
@@ -403,11 +407,26 @@ setInterval(() => {
 function checkCrown() {
   const st = wirdStats(); if (!st || store.get('crownDay', '') === st.t || st.perDay(st.t) < st.target) return;
   store.set('crownDay', st.t);
-  const el = document.createElement('div'); el.id = 'crown';
-  el.innerHTML = `<img src="icons/crown.png" alt="تاج الوقار">
-    <div>أتممت ورد اليوم</div>`;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+  showCrown('أتممت ورد اليوم');
+}
+let crownBusy = 0;
+function showCrown(text) {
+  // إن كان تاج ظاهرًا ينتظر الثاني حتى يختفي الأول
+  const wait = Math.max(0, crownBusy - Date.now()); crownBusy = Date.now() + wait + 3200;
+  setTimeout(() => {
+    const el = document.createElement('div'); el.id = 'crown';
+    el.innerHTML = `<img src="icons/crown.png" alt="تاج الوقار"><div>${text}</div>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }, wait);
+}
+// كل عشرة آلاف حرف من بداية الورد: تاج الوقار و«اللهم تقبّل»
+function checkLetters() {
+  const st = wirdStats(); if (!st || st.letters == null) return;
+  const m = Math.floor(st.letters / LETTERS_STEP), saved = store.get('lettersMs', null);
+  const last = saved && saved.start === st.P.start ? saved.m : 0;
+  if (m > last) showCrown('اللهم تقبّل');
+  if (!saved || saved.start !== st.P.start || m !== last) store.set('lettersMs', { start: st.P.start, m });
 }
 
 // إحصاءات الخطة
@@ -424,7 +443,9 @@ function wirdStats() {
   const secsOf = d => (W.log[d] && d >= P.start) ? W.log[d].secs : 0;
   let next = 0; for (let k = 0; k < 604; k++) { const p = ((P.from - 1 + k) % 604) + 1; if (!first.has(p)) { next = p; break; } }
   const expected = Math.min(604, target * Math.min(dayN, P.days));
-  return { P, first, t, dayN, target, read, perDay, secsOf, next, expected, end: dayAdd(P.start, P.days - 1) };
+  let letters = null, lettersAll = null;
+  if (PL) { letters = 0; for (const p of first.keys()) letters += PL[p - 1] || 0; lettersAll = PL.reduce((a, b) => a + b, 0); }
+  return { P, first, t, dayN, target, read, perDay, secsOf, next, expected, end: dayAdd(P.start, P.days - 1), letters, lettersAll };
 }
 
 // لون الإنجاز اليومي: دون الثلثين أحمر، من الثلثين برتقالي، الهدف كاملًا أخضر
@@ -486,7 +507,12 @@ function showWird(tab = 'day') {
     ${report}
     ${barChart(days, st, 'الصفحات المقروءة')}
     <div class="small" style="text-align:center">الأخضر: الهدف كاملًا · البرتقالي: ثلثاه · الأحمر: دون ذلك · الخط المتقطع: الهدف اليومي</div>
-    <div class="row"><button class="tbtn" id="wEdit">تعديل الورد</button><button class="tbtn" id="wBack">رجوع</button><button class="tbtn" id="wEnd">إنهاء الورد</button></div>`);
+    <div class="row"><button class="tbtn" id="wEdit">تعديل الورد</button><button class="tbtn" id="wBack">رجوع</button><button class="tbtn" id="wEnd">إنهاء الورد</button></div>
+    <div class="whadith">«من قرأ حرفًا من كتاب الله فله به حسنة، والحسنة بعشر أمثالها؛ لا أقول: (ألم) حرف، ولكن: ألف حرف، ولام حرف، وميم حرف»</div>
+    ${st.letters != null ? `<div class="wletters"><div class="wlnum"><b>${ARN(st.letters)}</b> / ${ARN(st.lettersAll)} حرف</div>
+      <div class="wbar wlbar"><div style="width:${(st.letters / st.lettersAll * 100).toFixed(2)}%"></div></div>
+      <div class="small">من بداية الورد · كل ${ARN(10000)} حرف يظهر تاج الوقار</div></div>` : ''}`);
+  sheet.classList.add('wsheet');
   sheet.querySelector('.wtabs').onclick = e => { const b = e.target.closest('button'); if (b) showWird(b.dataset.t); };
   $('#wGo').onclick = () => { closeAll(); const [s, a] = lineRef(st.next, 0); goToAyah(s, a); };
   $('#wEdit').onclick = () => wirdSetup(true);
@@ -1096,6 +1122,7 @@ const TIPS = [
   'في التلاوة اختر «تكرار الآية» ليعيدها القارئ مرتين أو أكثر أو بلا حد. ومع «متابعة الآيات التالية» تتكرر كل آية ثم ينتقل إلى ما بعدها.',
   'عند كل فتح تظهر بطاقة علامة الوقوف، و«انتقل إليها» يأخذك إليها. وتحتها بطاقة الورد اليومي، اضغطها لتفتح متابعة الورد. والنقر خارج البطاقتين يخفيهما.',
   'في رسم الورد: الأحمر دون ثلثي هدفك اليومي، والبرتقالي ثلثاه، والأخضر الهدف كاملًا. وإذا أتممت ورد اليوم ظهر لك تاج يومض.',
+  'في أسفل صفحة الورد عدّاد للأحرف التي قرأتها من بداية الورد، وكل عشرة آلاف حرف يظهر تاج الوقار ومعه «اللهم تقبّل».',
   'تبقى الشاشة مضاءة ما دمت تقرأ في المصحف.',
   'المطابقة: في التلاوة اختر القارئ والسرعة ثم اضغط «مطابقة»، فتُظلَّل كل كلمة وقت تلاوتها. وفي أسفل الصفحة أزرار: كلمة سابقة وآية سابقة وإيقاف وآية تالية وكلمة تالية، و✕ لإنهائها.',
   'صفحات المصحف صور من مصحف المدينة القديم (١٤٠٥هـ) بلا إطار. ومن فهرس السور يمكنك التبديل بين «صور المصحف الأصلية» و«الخط».',

@@ -265,3 +265,15 @@ body.simming #scroller, body.simming #tscroller { padding-bottom: 120px; }
 #simBar button.sback { width: auto; height: 36px; border-radius: 18px; padding: 0 14px; font-size: 19px; background: #E6EFEA; direction: rtl; }
 #simBar button.sx { margin: 0; }
 body.simming #scroller, body.simming #tscroller { padding-bottom: 170px; }
+
+/* صفحة الورد مضغوطة قليلًا، وفي أسفلها الحديث وعداد الأحرف */
+#sheet.wsheet .wrow { font-size: 19px; margin: 2px 0; }
+#sheet.wsheet .wbar { margin: 5px 0 2px; height: 10px; }
+#sheet.wsheet .bmrow { padding: 7px 10px; font-size: 19px; margin-bottom: 4px; }
+#sheet.wsheet .wtabs { margin: 5px 0 2px; } #sheet.wsheet .wtabs button { font-size: 18px; padding: 4px; }
+#sheet.wsheet .wchart { max-height: 150px; margin: 2px 0; }
+#sheet.wsheet .tbtn { padding-top: 5px; padding-bottom: 5px; }
+.whadith { margin: 12px 0 6px; padding: 10px 12px; border-radius: 12px; background: rgba(176,138,62,.12); border-right: 4px solid #B08A3E; font-size: 20px; line-height: 1.7; color: #5A3E0A; text-align: center; }
+.wletters { text-align: center; margin-bottom: 8px; }
+.wlnum { font-size: 22px; color: var(--accent); } .wlnum b { font-size: 26px; }
+.wlbar div { background: linear-gradient(90deg, #B08A3E, #D6B45F) !important; }
