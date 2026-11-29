@@ -123,8 +123,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #wCard { padding-bottom: 6px; } #wCard .wchart { margin: 0; }
 /* تاج إتمام الورد اليومي */
 #crown { padding: 18px 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,250,232,.95), rgba(255,250,232,.75) 70%, transparent); position: fixed; z-index: 40; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
-  animation: blink .25s ease-in-out 12 alternate; }
+  animation: blink .25s ease-in-out 20 alternate; }
 #crown img { width: 220px; display: block; margin: 0 auto 6px; }
+#crown .cnum { margin-top: 6px; font-size: 24px; color: #2F5D50; }
 #crown div { font-size: 28px; font-weight: 700; color: #8A5A06; background: rgba(255,248,225,.9); border-radius: 14px; padding: 2px 14px; }
 @keyframes blink { from { opacity: 1; filter: brightness(1.25) drop-shadow(0 0 22px rgba(255,200,40,.95)); transform: translate(-50%, -50%) scale(1.06); } to { opacity: .08; filter: none; transform: translate(-50%, -50%) scale(.96); } }
 /* بطاقة التلميحات */

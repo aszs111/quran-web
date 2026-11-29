@@ -407,17 +407,17 @@ setInterval(() => {
 function checkCrown() {
   const st = wirdStats(); if (!st || store.get('crownDay', '') === st.t || st.perDay(st.t) < st.target) return;
   store.set('crownDay', st.t);
-  showCrown('أتممت ورد اليوم');
+  showCrown('أتممت ورد اليوم', `${AR(st.perDay(st.t))} صفحة`);
 }
 let crownBusy = 0;
-function showCrown(text) {
+function showCrown(text, num = '') {
   // إن كان تاج ظاهرًا ينتظر الثاني حتى يختفي الأول
-  const wait = Math.max(0, crownBusy - Date.now()); crownBusy = Date.now() + wait + 3200;
+  const wait = Math.max(0, crownBusy - Date.now()); crownBusy = Date.now() + wait + 5200;
   setTimeout(() => {
     const el = document.createElement('div'); el.id = 'crown';
-    el.innerHTML = `<img src="icons/crown.png" alt="تاج الوقار"><div>${text}</div>`;
+    el.innerHTML = `<img src="icons/crown.png" alt="تاج الوقار"><div>${text}</div>${num ? `<div class="cnum">${num}</div>` : ''}`;
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 3000);
+    setTimeout(() => el.remove(), 5000);
   }, wait);
 }
 // كل عشرة آلاف حرف من بداية الورد: تاج الوقار و«اللهم تقبّل»
@@ -425,7 +425,7 @@ function checkLetters() {
   const st = wirdStats(); if (!st || st.letters == null) return;
   const m = Math.floor(st.letters / LETTERS_STEP), saved = store.get('lettersMs', null);
   const last = saved && saved.start === st.P.start ? saved.m : 0;
-  if (m > last) showCrown('اللهم تقبّل');
+  if (m > last) showCrown('اللهم تقبّل', `${ARN(m * LETTERS_STEP)} حرف`);
   if (!saved || saved.start !== st.P.start || m !== last) store.set('lettersMs', { start: st.P.start, m });
 }
 
