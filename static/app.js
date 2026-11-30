@@ -790,60 +790,32 @@ const tafAuto = {
 };
 
 // ---------- معنى الكلمة ----------
-// إن لم يذكر الكتاب معنى الكلمة في موضعها، يُؤخذ تفسيره للكلمة نفسها في موضع آخر:
-// من الآية نفسها أولًا، ثم أقرب آية في السورة، ويُبيَّن للقارئ موضع التفسير.
-// مطابقة الكلمة بحروفها وحركاتها (عدا حركة الحرف الأخير)، حتى لا تختلط «إِنِّى» بـ«أَنَّى» ولا «بِكُمْ» بـ«بُكْمٌ»
-const HARAKAT = '\u064B\u064C\u064D\u064E\u064F\u0650\u0651';
-function vparse(t) {
-  t = t.replace(/[\u0640\u06D6-\u06ED\u0670\u2060\u0610-\u061A\u0653\u0652 ]/g, '').replace(/ٱ/g, 'ا').replace(/[ىی]/g, 'ي');
-  const out = [];
-  for (const ch of t) {
-    if (HARAKAT.includes(ch)) { if (out.length) out[out.length - 1][1] += ch; }
-    else if (ch >= '\u0621' && ch <= '\u064A') out.push([ch, '']);
-  }
-  if (out.length) out[out.length - 1][1] = '';
-  return out.map(([c, m]) => [c, [...m].sort().join('')]);
-}
-function vcompat(a, b) {
-  if (a.length !== b.length) return false;
-  return a.every((x, i) => x[0] === b[i][0] && (!x[1] || !b[i][1] || x[1] === b[i][1]));
-}
-function wordFallback(list, s, a, word) {
-  const pw = vparse(word || '');
-  if (pw.length < 2) return null;
-  const c = list.filter(x => !x.p.trim().includes(' ') && vcompat(pw, vparse(x.p)))
-    .sort((x, y) => Math.abs(x.a - a) - Math.abs(y.a - a))[0];
-  if (!c) return null;
-  const where = c.a === a ? 'في موضع آخر من الآية نفسها' : `في الآية ${AR(c.a)} من السورة نفسها`;
-  return { ...c, note: `من تفسيره للكلمة نفسها ${where}` };
-}
-function wordSheet(s, a, word, e) {
-  sheet.style.height = '';
-  openSheet(`
-    <div class="word">﴿${esc(word)}﴾</div>
-    <div class="body" style="flex:none;margin:8px 0;${e ? '' : 'color:var(--muted)'}">${e ? esc(e.m) : 'لم يذكر كتاب «السراج في بيان غريب القرآن» معنًى لهذه الكلمة.'}</div>
-    ${e && e.note ? `<div class="small" style="color:var(--accent);margin-bottom:4px">${e.note}</div>` : ''}
-    <div class="small">${ayahTitle(s, a)} · السراج في بيان غريب القرآن</div>`, true);
-}
 async function showWord(s, a, wi, glyphText) {
   const list = await json(`data/gharib/${s}.json`);
-  let e = list.find(x => x.a === a && x.w.includes(wi));
+  const e = list.find(x => x.a === a && x.w.includes(wi));
   let word = e ? e.p : '';
   if (!word) { // النص الإملائي للكلمة من بيانات المصحف
     const p = D.ayahPage.get(s + ':' + a);
     for (let k = p - 1; k <= p && !word; k++) for (const l of D.pages[k] || []) if (l[0] === 't')
       for (const w of l[1]) if (w[0] === s && w[1] === a && w[2] === wi) word = w[4];
   }
-  if (!e) e = wordFallback(list, s, a, word);
-  wordSheet(s, a, word, e);
+  sheet.style.height = '';
+  openSheet(`
+    <div class="word">﴿${esc(word)}﴾</div>
+    <div class="body" style="flex:none;margin:8px 0;${e ? '' : 'color:var(--muted)'}">${e ? esc(e.m) : 'لم يذكر كتاب «السراج في بيان غريب القرآن» معنًى لهذه الكلمة.'}</div>
+    <div class="small">${ayahTitle(s, a)} · السراج في بيان غريب القرآن</div>`, true);
 }
 
 async function showWordText(s, a, wi, word) {
   const list = await json(`data/gharib/${s}.json`);
   const k = skel(normAr(word));
   const e = list.find(x => x.a === a && normAr(x.p).split(' ').some(p => skel(p) === k && k)) ||
-            list.find(x => x.a === a && x.w.includes(wi)) || wordFallback(list, s, a, word);
-  wordSheet(s, a, e && !e.note ? e.p : word, e);
+            list.find(x => x.a === a && x.w.includes(wi));
+  sheet.style.height = '';
+  openSheet(`
+    <div class="word">﴿${esc(e ? e.p : word)}﴾</div>
+    <div class="body" style="flex:none;margin:8px 0;${e ? '' : 'color:var(--muted)'}">${e ? esc(e.m) : 'لم يذكر كتاب «السراج في بيان غريب القرآن» معنًى لهذه الكلمة.'}</div>
+    <div class="small">${ayahTitle(s, a)} · السراج في بيان غريب القرآن</div>`, true);
 }
 
 // ---------- النسخ ----------
@@ -1142,7 +1114,6 @@ const TIPS = [
   'اضغط ضغطة مطوّلة على أي آية لتظهر قائمة فيها: التلاوة بأصوات عدد من القراء، وتفسير السعدي.',
   'زر «نص» أعلى الشاشة يعرض القرآن نصًّا بخط المصحف يلتف مع الشاشة، وتكبّره وتصغّره بإصبعين.',
   'انقر نقرتين على أي كلمة ليظهر معناها من كتاب «السراج في بيان غريب القرآن» للخضيري.',
-  'إذا لم يفسّر «السراج» الكلمة في موضعها وفسّرها في موضع آخر من الآية أو السورة، يظهر لك ذلك التفسير مع بيان موضعه.',
   'اضغط ضغطة مطوّلة على رقم الآية لتضع علامة الوقوف، فتتلوّن الآية وتعرف أين انتهيت. والضغطة نفسها تزيلها.',
   'انقر اسم السورة أعلى الشاشة لفهرس السور، وفيه الانتقال إلى علامة الوقوف وإعادة عرض التلميحات وملء الشاشة دون شريط العنوان، ورقم الصفحة للانتقال إلى صفحة، والجزء لقائمة الأجزاء.',
   'الورد: اضغط ضغطة مطوّلة على أي آية واختر «الورد»، فتحدد مدة ختمتك، ويتابع التطبيق قراءتك ويعطيك تقارير يومية وكل ٣ أيام وأسبوعية.',
