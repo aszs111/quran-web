@@ -792,11 +792,27 @@ const tafAuto = {
 // ---------- معنى الكلمة ----------
 // إن لم يذكر الكتاب معنى الكلمة في موضعها، يُؤخذ تفسيره للكلمة نفسها في موضع آخر:
 // من الآية نفسها أولًا، ثم أقرب آية في السورة، ويُبيَّن للقارئ موضع التفسير.
+// مطابقة الكلمة بحروفها وحركاتها (عدا حركة الحرف الأخير)، حتى لا تختلط «إِنِّى» بـ«أَنَّى» ولا «بِكُمْ» بـ«بُكْمٌ»
+const HARAKAT = '\u064B\u064C\u064D\u064E\u064F\u0650\u0651';
+function vparse(t) {
+  t = t.replace(/[\u0640\u06D6-\u06ED\u0670\u2060\u0610-\u061A\u0653\u0652 ]/g, '').replace(/ٱ/g, 'ا').replace(/[ىی]/g, 'ي');
+  const out = [];
+  for (const ch of t) {
+    if (HARAKAT.includes(ch)) { if (out.length) out[out.length - 1][1] += ch; }
+    else if (ch >= '\u0621' && ch <= '\u064A') out.push([ch, '']);
+  }
+  if (out.length) out[out.length - 1][1] = '';
+  return out.map(([c, m]) => [c, [...m].sort().join('')]);
+}
+function vcompat(a, b) {
+  if (a.length !== b.length) return false;
+  return a.every((x, i) => x[0] === b[i][0] && (!x[1] || !b[i][1] || x[1] === b[i][1]));
+}
 function wordFallback(list, s, a, word) {
-  const k = skel(normAr(word || ''));
-  if (k.length < 2) return null;
-  const same = x => { const ws = normAr(x.p).split(' '); return ws.length === 1 && skel(ws[0]) === k; };
-  const c = list.filter(same).sort((x, y) => Math.abs(x.a - a) - Math.abs(y.a - a))[0];
+  const pw = vparse(word || '');
+  if (pw.length < 2) return null;
+  const c = list.filter(x => !x.p.trim().includes(' ') && vcompat(pw, vparse(x.p)))
+    .sort((x, y) => Math.abs(x.a - a) - Math.abs(y.a - a))[0];
   if (!c) return null;
   const where = c.a === a ? 'في موضع آخر من الآية نفسها' : `في الآية ${AR(c.a)} من السورة نفسها`;
   return { ...c, note: `من تفسيره للكلمة نفسها ${where}` };
