@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const scroller = $('#scroller'), pagesEl = $('#pages');
 const tscroller = $('#tscroller'), tpagesEl = $('#tpages');
-const cur = () => mode === 'text' ? tscroller : scroller;
+const cur = () => BOOK.open ? $('#bkScroll') : mode === 'text' ? tscroller : scroller;
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -1102,16 +1102,138 @@ async function showTadabbur(p) {
   $('#tdNext').onclick = () => showTadabbur(p + 1);
   $('#tdGo').onclick = () => { closeAll(); closeStartCards(); goToPageAny(p); };
 }
-// السحب أفقيًّا على صفحة المصحف (يمينًا أو يسارًا) يفتح تدبرات الصفحة الحاضرة
-[scroller, tscroller].forEach(el => {
+// السحب أفقيًّا بإصبع واحدة: نحو اليسار يفتح كتاب «التبيان»، ونحو اليمين يفتح تدبرات الصفحة.
+// وفي الكتاب: السحب في أي اتجاه يعيد إلى المصحف.
+function onSwipe(el, fn) {
   let sx = 0, sy = 0, st = 0, multi = false;
   el.addEventListener('touchstart', e => { multi = e.touches.length > 1; if (multi) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }, { passive: true });
   el.addEventListener('touchend', e => {
     if (multi || e.touches.length || !sheet.hidden) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Date.now() - st < 700 && Math.abs(dx) > 90 && Math.abs(dx) > 2.5 * Math.abs(dy)) showTadabbur(currentLayoutPage());
+    if (Date.now() - st < 700 && Math.abs(dx) > 90 && Math.abs(dx) > 2.5 * Math.abs(dy)) fn(dx);
   }, { passive: true });
-});
+}
+[scroller, tscroller].forEach(el => onSwipe(el, dx => dx < 0 ? openBook() : showTadabbur(currentLayoutPage())));
+
+// ======================= كتاب «التبيان في آداب حملة القرآن» للنووي =======================
+// نص متصل مشكول، مضبوط السطور بالكشيدة (التطويل) لا بتوسيع المسافات.
+const BOOK = { open: false, data: null, width: 0, fs: 0 };
+const bkScroll = $('#bkScroll'), bkText = $('#bkText');
+// الحروف التي تتصل بما بعدها، فيجوز مدّ الوصل بعدها
+const JOIN = new Set('بتثجحخسشصضطظعغفقكلمنهيئىـ');
+const MARK = /[ؐ-ًؚ-ٰٟۖ-ۭ]/;
+const BASE = /[ء-يٱ]/;
+// مواضع المد في الكلمة: بعد حرف متصل وحركاته، وقبله حرف آخر بعده. الأولى آخر وصلة في الكلمة.
+function kashidaSlots(w) {
+  const slots = [];
+  for (let i = 0; i < w.length; i++) {
+    if (!JOIN.has(w[i])) continue;
+    let j = i + 1; while (j < w.length && MARK.test(w[j])) j++;
+    if (j >= w.length || !BASE.test(w[j])) continue;
+    if (w[i] === 'ل' && 'اأإآٱ'.includes(w[j])) continue;   // لا تُفك «لا»
+    slots.push(j);
+  }
+  return slots.reverse();
+}
+function layoutBook() {
+  const d = BOOK.data; if (!d) return;
+  const cs = getComputedStyle(bkText);
+  const W = bkText.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+  const fs = parseFloat(cs.fontSize);
+  if (W === BOOK.width && fs === BOOK.fs && bkText.childElementCount) return;
+  const keep = bookPos();
+  BOOK.width = W; BOOK.fs = fs;
+  const ctx = (BOOK.ctx ||= document.createElement('canvas').getContext('2d'));
+  ctx.font = `400 ${fs}px Markazi`;
+  const cache = new Map(), mw = t => { let v = cache.get(t); if (v === undefined) { v = ctx.measureText(t).width; cache.set(t, v); } return v; };
+  const sp = mw(' '), tw = mw('ـ');
+  const out = [`<div class="bh" style="font-size:1.35em">${esc(d.title)}</div><div class="bmeta">${esc(d.author)}<br>${esc(d.src)}</div>`];
+  d.blocks.forEach(([type, text], bi) => {
+    if (type === 'h') { out.push(`<div class="bh" data-b="${bi}">${esc(text)}</div>`); return; }
+    const words = text.split(' ').filter(Boolean), lines = [];
+    let line = [], width = 0;
+    for (const w of words) {
+      const ww = mw(w);
+      if (line.length && width + sp + ww > W) { lines.push([line, width]); line = []; width = 0; }
+      width += (line.length ? sp : 0) + ww; line.push(w);
+    }
+    if (line.length) lines.push([line, width]);
+    const html = lines.map(([ws, wd], li) => {
+      if (li === lines.length - 1) return `<span class="bl last">${esc(ws.join(' '))}</span>`;
+      let k = Math.floor((W - wd) / tw);
+      const slots = ws.map(kashidaSlots), add = ws.map(() => 0);
+      // يوزَّع المد على الكلمات بالتناوب: وصلة واحدة لكل كلمة، ثم أكثر عند الحاجة
+      const order = ws.map((_, i) => i).filter(i => slots[i].length);
+      for (let round = 0; k > 0 && order.length; round++) {
+        let any = false;
+        for (const i of order) { if (k <= 0) break; if (round < 12) { add[i]++; k--; any = true; } }
+        if (!any) break;
+      }
+      const res = ws.map((w, i) => {
+        if (!add[i]) return w;
+        // ثلثا المد في آخر وصلة، وثلثه في التي قبلها
+        const sl = slots[i], per = sl.map(() => 0), two = sl.length > 1 ? Math.floor(add[i] / 3) : 0;
+        per[0] = add[i] - two; if (two) per[1] = two;
+        let r = w;
+        sl.map((pos, si) => [pos, per[si]]).sort((a, b) => b[0] - a[0]).forEach(([pos, n]) => { if (n) r = r.slice(0, pos) + 'ـ'.repeat(n) + r.slice(pos); });
+        return r;
+      });
+      return `<span class="bl">${esc(res.join(' '))}</span>`;
+    }).join('');
+    out.push(`<p class="bp" data-b="${bi}">${html}</p>`);
+  });
+  bkText.innerHTML = out.join('');
+  bookGo(keep);
+}
+// موضع القراءة: رقم الفقرة ونسبة ما قُرئ منها
+function bookPos() {
+  const top = bkScroll.getBoundingClientRect().top + 4;
+  for (const el of bkText.querySelectorAll('[data-b]')) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom > top) return { b: +el.dataset.b, f: Math.max(0, (top - r.top) / (r.height || 1)) };
+  }
+  return store.get('bookPos', { b: 0, f: 0 });
+}
+function bookGo(p) {
+  if (!p) return;
+  const el = bkText.querySelector(`[data-b="${p.b}"]`);
+  if (!el) { bkScroll.scrollTop = 0; return; }
+  bkScroll.scrollTop += el.getBoundingClientRect().top - bkScroll.getBoundingClientRect().top + p.f * el.offsetHeight - 4;
+}
+function bookPct() {
+  const m = bkScroll.scrollHeight - bkScroll.clientHeight;
+  $('#bkPct').textContent = AR(Math.round(m > 0 ? 100 * bkScroll.scrollTop / m : 0)) + '٪';
+}
+let bkSaveT = 0;
+bkScroll.addEventListener('scroll', () => {
+  bookPct();
+  clearTimeout(bkSaveT); bkSaveT = setTimeout(() => { if (BOOK.open) store.set('bookPos', bookPos()); }, 400);
+}, { passive: true });
+async function openBook() {
+  if (BOOK.open || SIM.on || MEM.on) return;
+  setRunning(false); auto.shown = false; paintAuto();
+  try { BOOK.data ||= await json('data/tibyan.json'); } catch (_) { toast('تعذّر تحميل الكتاب، تحقق من الاتصال'); return; }
+  BOOK.open = true; $('#book').hidden = false;
+  try { await document.fonts.load('24px Markazi', 'بِسْمِ'); } catch (_) {}
+  BOOK.width = 0; layoutBook();
+  bookGo(store.get('bookPos', { b: 0, f: 0 })); bookPct();
+}
+function closeBook() {
+  if (!BOOK.open) return;
+  store.set('bookPos', bookPos());
+  setRunning(false); auto.shown = false; paintAuto();
+  BOOK.open = false; $('#book').hidden = true;
+}
+$('#bkX').onclick = closeBook;
+onSwipe(bkScroll, closeBook);
+// النقر على الكتاب يشغّل التمرير التلقائي ويوقفه، كالمصحف
+{
+  let x = 0, y = 0, moved = false;
+  bkScroll.addEventListener('pointerdown', e => { x = e.clientX; y = e.clientY; moved = false; });
+  bkScroll.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) moved = true; });
+  bkScroll.addEventListener('pointerup', () => { if (!moved && !window.getSelection().toString()) onSingleTap(); });
+}
+addEventListener('resize', () => { if (BOOK.open) { clearTimeout(BOOK.rt); BOOK.rt = setTimeout(layoutBook, 200); } });
 
 // ---------- التلميحات: بطاقة واحدة لكل تلميح ----------
 let tipClosedAt = 0;
@@ -1149,7 +1271,8 @@ const TIPS = [
   'للخروج السريع من أي شاشة: اضغط ضغطة مطوّلة على رقم الصفحة في الأعلى ثم «خروج»، أو اسحب بإصبعين على الصفحة يمينًا أو يسارًا (إذا كان التطبيق مثبتًا على الشاشة الرئيسية).',
   'في كل نافذة علامة ✕ في أعلاها تغلقها وتعيدك إلى المصحف.',
   'بعد وضع علامة الوقوف يظهر فوق الآية زر «خروج» صغير لبضع ثوانٍ، اضغطه لتغلق التطبيق (إذا كان مثبتًا على الشاشة الرئيسية).',
-  'تدبرات: اسحب إصبعك على الصفحة أفقيًّا (يمينًا أو يسارًا) لتظهر تدبرات الصفحة التي تقرؤها، أو اختر «تدبرات» من الضغطة المطوّلة على الآية. وتظهر لك بطاقة تدبرات عند كل فتح.',
+  'تدبرات: اسحب إصبعك على الصفحة نحو اليمين لتظهر تدبرات الصفحة التي تقرؤها، أو اختر «تدبرات» من الضغطة المطوّلة على الآية. وتظهر لك بطاقة تدبرات عند كل فتح.',
+  'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
   'من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» ليظهر المصحف بأيقونة مثل التطبيق، ويعمل بلا إنترنت فيما قرأته.',
 ];
 let tipIdx = store.get('tipIdx', 0) % TIPS.length;

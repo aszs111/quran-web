@@ -312,3 +312,19 @@ body.memming #scroller, body.memming #tscroller { padding-bottom: 170px; }
 .mbar i { display: block; height: 100%; }
 #memBar .simTop { display: flex; justify-content: space-between; align-items: center; }
 #memBar button.sx { width: 38px; height: 38px; font-size: 18px; background: #eee; color: #555; border-radius: 50%; }
+
+/* ---------- كتاب «التبيان» للنووي: قراءة متصلة بضبط كامل وكشيدة ---------- */
+#book { position: fixed; inset: 0; z-index: 6; background: var(--bg); display: flex; flex-direction: column; }
+#book[hidden] { display: none; }
+#bkHead { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 6px) 12px 6px; border-bottom: 1px solid rgba(0,0,0,.07); }
+#bkHead .xclose { position: static; float: none; margin: 0; order: 3; }
+#bkTitle { flex: 1; text-align: center; font-size: 22px; font-weight: 700; color: var(--accent); }
+#bkPct { min-width: 44px; font-size: 18px; color: var(--muted); }
+#bkScroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+#bkText { padding: 14px 18px 45vh; font-family: Markazi, serif; font-size: var(--bkfs, 24px); line-height: 2.05; color: var(--ink); direction: rtl; }
+#bkText .bp { margin: 0 0 .45em; }
+#bkText .bl { display: block; white-space: nowrap; text-align: justify; text-align-last: justify; }
+#bkText .bl.last { text-align: right; text-align-last: right; }
+#bkText .bh { text-align: center; font-weight: 700; color: var(--accent); font-size: 1.12em; margin: .7em 0 .3em; line-height: 1.8; }
+#bkText .bmeta { text-align: center; color: var(--muted); font-size: .8em; line-height: 1.6; margin-bottom: 1em; }
+#auto { z-index: 7; }
