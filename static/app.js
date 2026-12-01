@@ -712,6 +712,7 @@ function openSheet(html, center = false) {
 }
 function closeAll() {
   tafAuto.stop();
+  try { if (!MEM.on && MEM.marks.size) memClear(); } catch (_) {}   // إغلاق نتيجة المراجعة يزيل علاماتها
   $('#menu').hidden = true; sheet.hidden = true; $('#veil').hidden = true;
   stopAudio(); setSelected(null);
 }
@@ -1281,7 +1282,7 @@ $('#hSearch').onclick = () => {
 // محرك Tilawa (مفتوح المصدر: الشيفرة MIT، والنموذج CC BY 4.0) يستمع للتلاوة على الجهاز نفسه،
 // ويتتبّع الكلمة، وينبّه على الكلمة المبدّلة والمتروكة والزائدة والمقطع المتخطّى. الصوت لا يغادر الجهاز.
 const MEM = { on: false, s: 0, from: 0, to: 0, keys: [], idx: new Map(), text: new Map(), upto: -1, marks: new Map(),
-  errs: new Map(), peek: false, tilawa: null, session: null, mic: null, done: false };
+  errs: new Map(), gaps: [], peek: false, tilawa: null, session: null, mic: null, done: false };
 const MEM_CLS = { wrong_word: 'mwrong', omitted_word: 'momit', added_word: 'madd', skipped_passage: 'mskip' };
 const MEM_NAME = { wrong_word: 'كلمة مبدّلة', omitted_word: 'كلمة متروكة', added_word: 'زيادة', skipped_passage: 'مقطع متخطّى' };
 const MEM_W = { wrong_word: 1, omitted_word: 1, added_word: 0.5, skipped_passage: 3 };
@@ -1353,7 +1354,7 @@ function loadMemLib() { return memLibP ??= import('./vendor/tilawa.mjs').then(m 
 async function startMem(s, from, to, prepared) {
   closeAll(); if (auto.running) setRunning(false);
   memClear(); memFont(true);
-  Object.assign(MEM, { on: true, s, from, to, keys: [], upto: -1, errs: new Map(), peek: false, done: false, session: null, mic: null });
+  Object.assign(MEM, { on: true, s, from, to, keys: [], upto: -1, errs: new Map(), gaps: [], peek: false, done: false, session: null, mic: null });
   MEM.idx = new Map(); MEM.text = new Map();
   for (let a = from; a <= to; a++) for (const [w, t] of ayahWords(s, a)) { const k = memKey(s, a, w); MEM.idx.set(k, MEM.keys.length); MEM.keys.push(k); MEM.text.set(k, t); }
   goToAyah(s, from, true);
@@ -1384,17 +1385,30 @@ function memEvent(e) {
   if (!MEM.on) return;
   if (e.type === 'position' && e.observed?.[0] && (e.state === 'locked' || e.state === 'acquiring')) {
     const w = e.observed[0].word, i = MEM.idx.get(memKey(w.surah, w.ayah, w.word));
-    if (i != null && i > MEM.upto) { MEM.upto = i; memPaint(); simFollow(memEl(MEM.keys[i])); }
+    // قفزة فوق كلمات: تُحفظ لتُعلَّم كلها إن أكّد المحرك أنها مقطع متخطّى
+    if (i != null && i > MEM.upto) { if (i > MEM.upto + 1) MEM.gaps.push([MEM.upto + 1, i - 1]); MEM.upto = i; memPaint(); simFollow(memEl(MEM.keys[i])); }
   }
   if (e.type === 'checker') {
     const k = memKey(e.location.surah, e.location.ayah, e.location.word);
-    if (e.state === 'confirmed') { MEM.errs.set(e.id, e); MEM.marks.set(k, MEM_CLS[e.errorClass] || 'mwrong'); }
+    if (e.state === 'confirmed') memConfirm(e, k);
     else if (e.state === 'resolved' || e.state === 'uncertain') {
       if (MEM.errs.delete(e.id) && ![...MEM.errs.values()].some(x => memKey(x.location.surah, x.location.ayah, x.location.word) === k)) MEM.marks.delete(k);
     }
     memPaint();
   }
   memCount();
+}
+function memSkipRange(k) {
+  const i = MEM.idx.get(k); if (i == null) return [i, i];
+  const g = MEM.gaps.find(([a, b]) => a <= i && i <= b) || MEM.gaps.find(([a]) => a === i + 1);
+  return g ? [Math.min(g[0], i), g[1]] : [i, i];
+}
+function memConfirm(e, k) {
+  if (e.errorClass === 'skipped_passage') {
+    const [a, b] = memSkipRange(k); e.span = a == null ? 1 : b - a + 1;
+    if (a != null) for (let j = a; j <= b; j++) MEM.marks.set(MEM.keys[j], 'mskip');
+  } else MEM.marks.set(k, MEM_CLS[e.errorClass] || 'mwrong');
+  MEM.errs.set(e.id, e);
 }
 function memBar() {
   let bar = $('#memBar');
@@ -1428,7 +1442,7 @@ async function memStop(keep) {
   const m = MEM.mic, s = MEM.session; MEM.mic = null;
   try { if (m) await m.stop(); else if (s) await s.end(); } catch (_) {}
   // أحداث النهاية قد تؤكد أخطاء مفتوحة
-  if (keep && s) for (const e of s.mistakes()) { MEM.errs.set(e.id, e); MEM.marks.set(memKey(e.location.surah, e.location.ayah, e.location.word), MEM_CLS[e.errorClass] || 'mwrong'); }
+  if (keep && s) for (const e of s.mistakes()) if (!MEM.errs.has(e.id)) memConfirm(e, memKey(e.location.surah, e.location.ayah, e.location.word));
   try { s?.dispose(); } catch (_) {}
   MEM.session = null; MEM.on = false;
   $('#memBar') && ($('#memBar').hidden = true); document.body.classList.remove('memming');
@@ -1438,7 +1452,8 @@ async function memStop(keep) {
 
 // التقييم: نسبة الكلمات السليمة مما قرأ، مع وزن لكل نوع خطأ
 function memScore(words, errs) {
-  const w = errs.reduce((t, e) => t + (MEM_W[e.errorClass] ?? 1), 0);
+  // المقطع المتخطّى يُحسب بعدد كلماته
+  const w = errs.reduce((t, e) => t + (e.errorClass === 'skipped_passage' ? (e.span || 3) : (MEM_W[e.errorClass] ?? 1)), 0);
   return words ? Math.max(0, Math.round(100 * (1 - w / words))) : 0;
 }
 const memGrade = s => s >= 95 ? ['ممتاز', '#2F8A6E'] : s >= 85 ? ['جيد جدًا', '#5C9A3A'] : s >= 70 ? ['جيد', '#E08A2E'] : ['يحتاج مراجعة', '#C2564C'];
@@ -1460,7 +1475,7 @@ function memReport() {
     <div class="small" style="text-align:center">${AR(words)} من ${AR(MEM.keys.length)} كلمة · ${errs.length ? Object.entries(by).map(([k, n]) => `${MEM_NAME[k]}: ${AR(n)}`).join(' · ') : 'بلا أخطاء، بارك الله فيك'}</div>
     ${errs.length ? `<div class="list" style="margin-top:8px">${errs.map(e => {
       const k = memKey(e.location.surah, e.location.ayah, e.location.word);
-      return `<button class="item" data-k="${k}"><span class="mdot ${MEM_CLS[e.errorClass]}"></span>«${esc(MEM.text.get(k) || '')}» — ${MEM_NAME[e.errorClass]}<span class="p">الآية ${AR(e.location.ayah)}</span></button>`;
+      return `<button class="item" data-k="${k}"><span class="mdot ${MEM_CLS[e.errorClass]}"></span>«${esc(MEM.text.get(k) || '')}» — ${MEM_NAME[e.errorClass]}${e.errorClass === 'skipped_passage' && e.span > 1 ? ` (${AR(e.span)} كلمة)` : ''}<span class="p">الآية ${AR(e.location.ayah)}</span></button>`;
     }).join('')}</div>` : ''}
     <div class="row" style="margin-top:10px"><button class="tbtn" id="memAgain">إعادة المراجعة</button><button class="tbtn" id="memStats2">📈 مؤشر جودة الحفظ</button></div>
     <div class="small" style="margin-top:8px;opacity:.7">محرك المراجعة: Tilawa (مفتوح المصدر، tilawa.dev)</div>`);
