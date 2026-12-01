@@ -75,7 +75,8 @@ async function boot() {
 // ======================= المقاسات =======================
 // صور صفحات مصحف المدينة القديم (1405هـ) بلا إطار؛ الصفحتان 1 و2 تبقيان بالخط
 let SCAN = null;
-const useScan = p => SCAN && store.get('scan', true) && SCAN.ratio[p];
+// أثناء مراجعة الحفظ تُرسم الصفحات بالخط، لأن الصورة لا يمكن إخفاء كلماتها
+const useScan = p => SCAN && store.get('scan', true) && !(typeof MEM !== 'undefined' && MEM.font) && SCAN.ratio[p];
 async function loadScanIndex() {
   try { SCAN = await (await fetch('scan/index.json')).json(); } catch { SCAN = null; }
 }
@@ -183,6 +184,7 @@ function renderPage(p) {
   }
   pagesEl.appendChild(el);
   rendered.set(p, el);
+  if (MEM.on || MEM.marks.size) memPaint(el);
   loadPageFont(p).then(() => { el.style.visibility = ''; });
 }
 
@@ -568,7 +570,7 @@ function tick(t) {
   auto.last = t;
   requestAnimationFrame(tick);
 }
-function setRunning(r) { if (r && SIM.on) return; auto.running = r; auto.last = 0; auto.acc = 0; paintAuto(); if (r) requestAnimationFrame(tick); }
+function setRunning(r) { if (r && (SIM.on || MEM.on)) return; auto.running = r; auto.last = 0; auto.acc = 0; paintAuto(); if (r) requestAnimationFrame(tick); }
 autoEl.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const act = b.dataset.act;
@@ -721,6 +723,7 @@ $('#menu').addEventListener('click', e => {
   if (b.dataset.act === 'recite') showAudio(...selected, true);
   if (b.dataset.act === 'copy') showCopy(...selected);
   if (b.dataset.act === 'wird') { setSelected(null); showWird(); }
+  if (b.dataset.act === 'memo') showMemStart(...selected);
   if (b.dataset.act === 'tadabbur') { const p = D.ayahPage.get(selected.join(':')); setSelected(null); showTadabbur(p); }
 });
 const ayahTitle = (s, a) => `سورة ${D.surahs[s - 1]} – الآية ${AR(a)}`;
@@ -1127,7 +1130,8 @@ const TIPS = [
   'زر «نص» أعلى الشاشة يعرض القرآن نصًّا بخط المصحف يلتف مع الشاشة، وتكبّره وتصغّره بإصبعين.',
   'انقر نقرتين على أي كلمة ليظهر معناها من كتاب «السراج في بيان غريب القرآن» للخضيري.',
   'في نافذة التلاوة اضغط «☆ افتراضي» أمام اسم القارئ، فإذا طلبت التلاوة من القائمة بدأ التشغيل بصوته مباشرة.',
-  'اضغط زر الميكروفون أعلى الشاشة وقل: «سورة النور» للانتقال إلى السورة، أو «ابحث الصبر» للبحث في الكلمات، أو «صفحة ١٠٠»، أو «الجزء ٣». والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مثاني» ثم الأمر، مثل «مثاني سورة آل عمران».',
+'مراجعة الحفظ: اضغط مطوّلًا على آية واختر «مراجعة الحفظ»، فتُخفى الكلمات وتتلو من حفظك، ويكشف التطبيق الكلمة المبدّلة والمتروكة والزائدة، ثم يعطيك تقييمًا. وتجد «مؤشر جودة الحفظ» في فهرس السور.',
+    'اضغط زر الميكروفون أعلى الشاشة وقل: «سورة النور» للانتقال إلى السورة، أو «ابحث الصبر» للبحث في الكلمات، أو «صفحة ١٠٠»، أو «الجزء ٣». والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مثاني» ثم الأمر، مثل «مثاني سورة آل عمران».',
   'اضغط ضغطة مطوّلة على رقم الآية لتضع علامة الوقوف، فتتلوّن الآية وتعرف أين انتهيت. والضغطة نفسها تزيلها.',
   'انقر اسم السورة أعلى الشاشة لفهرس السور، وفيه الانتقال إلى علامة الوقوف وإعادة عرض التلميحات وملء الشاشة دون شريط العنوان، ورقم الصفحة للانتقال إلى صفحة، والجزء لقائمة الأجزاء.',
   'الورد: اضغط ضغطة مطوّلة على أي آية واختر «الورد»، فتحدد مدة ختمتك، ويتابع التطبيق قراءتك ويعطيك تقارير يومية وكل ٣ أيام وأسبوعية.',
@@ -1272,6 +1276,246 @@ $('#hSearch').onclick = () => {
   };
   setTimeout(() => inp.focus(), 50);
 };
+
+// ======================= مراجعة الحفظ =======================
+// محرك Tilawa (مفتوح المصدر: الشيفرة MIT، والنموذج CC BY 4.0) يستمع للتلاوة على الجهاز نفسه،
+// ويتتبّع الكلمة، وينبّه على الكلمة المبدّلة والمتروكة والزائدة والمقطع المتخطّى. الصوت لا يغادر الجهاز.
+const MEM = { on: false, s: 0, from: 0, to: 0, keys: [], idx: new Map(), text: new Map(), upto: -1, marks: new Map(),
+  errs: new Map(), peek: false, tilawa: null, session: null, mic: null, done: false };
+const MEM_CLS = { wrong_word: 'mwrong', omitted_word: 'momit', added_word: 'madd', skipped_passage: 'mskip' };
+const MEM_NAME = { wrong_word: 'كلمة مبدّلة', omitted_word: 'كلمة متروكة', added_word: 'زيادة', skipped_passage: 'مقطع متخطّى' };
+const MEM_W = { wrong_word: 1, omitted_word: 1, added_word: 0.5, skipped_passage: 3 };
+// العدد مع المعدود: ١ خطأ، ٢ خطآن، ٣–١٠ أخطاء، وما فوقها خطأ
+const arCount = (n, one, two, few) => n === 1 ? `${one} واحد` : n === 2 ? two : n <= 10 ? `${AR(n)} ${few}` : `${AR(n)} ${one}`;
+let wordsByAyah = null;
+function ayahWords(s, a) {
+  if (!wordsByAyah) {
+    wordsByAyah = new Map();
+    for (const pg of D.pages) for (const l of pg) if (l[0] === 't') for (const w of l[1]) {
+      const k = w[0] + ':' + w[1]; if (!wordsByAyah.has(k)) wordsByAyah.set(k, []);
+      const arr = wordsByAyah.get(k); if (!arr.some(x => x[0] === w[2])) arr.push([w[2], w[4] || '']);
+    }
+    for (const arr of wordsByAyah.values()) arr.sort((x, y) => x[0] - y[0]);
+  }
+  return wordsByAyah.get(s + ':' + a) || [];
+}
+const memKey = (s, a, w) => `${s}:${a}:${w}`;
+function memEls(root, s, a) { return root.querySelectorAll(`${mode === 'text' ? '.tw' : '.w'}[data-a="${s}:${a}"]`); }
+// يطبّق الإخفاء والعلامات على الكلمات المرسومة (الصفحات تُرسم وتُحذف مع التمرير)
+function memPaint(root = document) {
+  if (!MEM.on && !MEM.marks.size) return;
+  for (let a = MEM.from; a <= MEM.to; a++) for (const el of memEls(root, MEM.s, a)) {
+    const k = memKey(MEM.s, a, +el.dataset.w), i = MEM.idx.get(k);
+    el.classList.toggle('mhide', MEM.on && !MEM.peek && i != null && i > MEM.upto && !MEM.marks.has(k));
+    el.classList.toggle('mpeek', MEM.on && MEM.peek && i != null && i > MEM.upto);
+    for (const c of Object.values(MEM_CLS)) el.classList.toggle(c, MEM.marks.get(k) === c);
+  }
+}
+function memFont(on) {
+  if (!!MEM.font === on || !SCAN || !store.get('scan', true) || mode === 'text') { if (!on) MEM.font = false; return; }
+  MEM.font = on; const pos = currentPos(); layout(); goToPos(pos); onScroll();
+}
+function memClear() {
+  memFont(false);
+  document.querySelectorAll('.mhide,.mpeek,.mwrong,.momit,.madd,.mskip').forEach(el => el.classList.remove('mhide', 'mpeek', 'mwrong', 'momit', 'madd', 'mskip'));
+  MEM.marks.clear();
+}
+function memEl(k) {
+  const [s, a, w] = k.split(':');
+  return document.querySelector(`${mode === 'text' ? '.tw' : '.w'}[data-a="${s}:${a}"][data-w="${w}"]`);
+}
+
+// نافذة البدء: اختيار مقدار المراجعة
+function showMemStart(s, a) {
+  setSelected(null);
+  const p = D.ayahPage.get(s + ':' + a);
+  let pageEnd = a; while (pageEnd < D.counts[s - 1] && D.ayahPage.get(s + ':' + (pageEnd + 1)) === p) pageEnd++;
+  const surahEnd = D.counts[s - 1];
+  sheet.style.height = '';
+  openSheet(`<div class="small">مراجعة الحفظ</div>
+    <div class="title">سورة ${D.surahs[s - 1]}، من الآية ${AR(a)}</div>
+    <div class="small" style="margin:6px 0 10px">تُخفى الكلمات، فاتلُ من حفظك، وتظهر كل كلمة بعد أن تقرأها. الخطأ يظهر بالأحمر، والكلمة المتروكة بالبرتقالي. يعمل المحرك على جهازك ولا يُرسل صوتك إلى أي مكان.</div>
+    <button class="bmrow" data-to="${pageEnd}">📄 إلى آخر الصفحة (${pageEnd === a ? 'آية واحدة' : pageEnd - a === 1 ? 'آيتان' : AR(pageEnd - a + 1) + (pageEnd - a + 1 > 10 ? ' آية' : ' آيات')})</button>
+    ${surahEnd > pageEnd ? `<button class="bmrow" data-to="${Math.min(surahEnd, a + 19)}">📖 ${surahEnd - a + 1 > 20 ? 'عشرون آية' : 'إلى آخر السورة'} (حتى الآية ${AR(Math.min(surahEnd, a + 19))})</button>` : ''}
+    ${surahEnd > a + 19 ? `<button class="bmrow" data-to="${surahEnd}">📚 إلى آخر السورة (حتى الآية ${AR(surahEnd)})</button>` : ''}
+    <button class="bmrow" id="memStats" style="background:#F4EFE3;color:#6B4E16">📈 مؤشر جودة الحفظ</button>
+    <div class="small" style="margin-top:8px">أول مرة يُنزَّل نموذج التعرّف (نحو ٢٥ إلى ٦٨ ميغابايت) ثم يعمل دون اتصال. لا يفحص التجويد والنطق بعد.</div>`);
+  sheet.querySelectorAll('[data-to]').forEach(b => b.onclick = () => {
+    const prepared = MEM_LIB?.prepareMicrophone?.();   // يُفتح الميكروفون داخل النقرة نفسها (يشترطه سفاري)
+    startMem(s, a, +b.dataset.to, prepared);
+  });
+  $('#memStats').onclick = showMemStats;
+  if (!MEM_LIB) loadMemLib();   // تحميل المحرك مسبقًا أثناء الاختيار
+}
+let MEM_LIB = null, memLibP = null;
+function loadMemLib() { return memLibP ??= import('./vendor/tilawa.mjs').then(m => (MEM_LIB = m)); }
+
+async function startMem(s, from, to, prepared) {
+  closeAll(); if (auto.running) setRunning(false);
+  memClear(); memFont(true);
+  Object.assign(MEM, { on: true, s, from, to, keys: [], upto: -1, errs: new Map(), peek: false, done: false, session: null, mic: null });
+  MEM.idx = new Map(); MEM.text = new Map();
+  for (let a = from; a <= to; a++) for (const [w, t] of ayahWords(s, a)) { const k = memKey(s, a, w); MEM.idx.set(k, MEM.keys.length); MEM.keys.push(k); MEM.text.set(k, t); }
+  goToAyah(s, from, true);
+  memBar(); memStatus('يجهّز محرك المراجعة…');
+  document.body.classList.add('memming');
+  setTimeout(() => memPaint(), 60);
+  try {
+    await loadMemLib();
+    if (!MEM.tilawa) MEM.tilawa = await MEM_LIB.createTilawa({
+      onProgress: p => { if (MEM.on) memStatus(p.fromCache ? 'يجهّز محرك المراجعة…' : `تنزيل نموذج المراجعة (مرة واحدة): ${AR(Math.round(p.fraction * 100))}٪`); }
+    });
+    if (!MEM.on) { prepared?.release?.(); return; }
+    const session = MEM.tilawa.startMemorization({ surah: s, fromAyah: from, toAyah: to }, { confirm: { after: 'next-word' } });
+    MEM.session = session;
+    session.subscribe(memEvent);
+    MEM.mic = await MEM.tilawa.listen(session, prepared ? { prepared } : {});
+    memStatus('ابدأ التلاوة من حفظك…');
+  } catch (e) {
+    prepared?.release?.();
+    const why = e?.reason === 'denied' ? 'اسمح للمتصفح باستعمال الميكروفون، ثم أعد المحاولة.'
+      : e?.reason === 'insecure-context' ? 'الميكروفون يحتاج اتصالًا آمنًا.'
+      : e?.reason === 'unavailable' ? 'لم أجد ميكروفونًا في هذا الجهاز.'
+      : 'تعذّر تشغيل محرك المراجعة. تأكد من الاتصال بالإنترنت لأول مرة، ثم أعد المحاولة.';
+    memStatus(why); console.error(e);
+  }
+}
+function memEvent(e) {
+  if (!MEM.on) return;
+  if (e.type === 'position' && e.observed?.[0] && (e.state === 'locked' || e.state === 'acquiring')) {
+    const w = e.observed[0].word, i = MEM.idx.get(memKey(w.surah, w.ayah, w.word));
+    if (i != null && i > MEM.upto) { MEM.upto = i; memPaint(); simFollow(memEl(MEM.keys[i])); }
+  }
+  if (e.type === 'checker') {
+    const k = memKey(e.location.surah, e.location.ayah, e.location.word);
+    if (e.state === 'confirmed') { MEM.errs.set(e.id, e); MEM.marks.set(k, MEM_CLS[e.errorClass] || 'mwrong'); }
+    else if (e.state === 'resolved' || e.state === 'uncertain') {
+      if (MEM.errs.delete(e.id) && ![...MEM.errs.values()].some(x => memKey(x.location.surah, x.location.ayah, x.location.word) === k)) MEM.marks.delete(k);
+    }
+    memPaint();
+  }
+  memCount();
+}
+function memBar() {
+  let bar = $('#memBar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'memBar';
+    bar.innerHTML = `<div class="simTop"><span class="mtitle">مراجعة الحفظ</span><button data-m="x" class="sx" aria-label="إلغاء المراجعة">✕</button></div>
+      <div class="mstat" id="memStatus"></div><div class="mcount" id="memCount"></div>
+      <div class="mbtns"><button data-m="peek" class="tbtn">👁 إظهار الكلمات</button><button data-m="end" class="tbtn mainb">إنهاء وعرض النتيجة</button></div>`;
+    document.body.appendChild(bar);
+    bar.onclick = e => { const b = e.target.closest('button'); if (b) memCmd(b.dataset.m); };
+  }
+  bar.hidden = false; memCount();
+}
+const memStatus = t => { const el = $('#memStatus'); if (el) el.textContent = t; };
+function memCount() {
+  const el = $('#memCount'); if (!el) return;
+  const n = MEM.upto + 1, er = MEM.errs.size;
+  el.textContent = `${AR(n)} من ${AR(MEM.keys.length)} كلمة · ${er ? arCount(er, 'خطأ', 'خطآن', 'أخطاء') : 'لا أخطاء'}`;
+  if (n) memStatus('أستمع…');
+}
+async function memCmd(c) {
+  if (c === 'peek') { MEM.peek = !MEM.peek; $('#memBar [data-m="peek"]').textContent = MEM.peek ? '🙈 إخفاء الكلمات' : '👁 إظهار الكلمات'; memPaint(); return; }
+  if (c === 'x') { await memStop(); memClear(); return; }
+  if (c === 'end') {
+    memStatus('يراجع آخر ما قرأت…');
+    await memStop(true);
+    memReport();
+  }
+}
+async function memStop(keep) {
+  const m = MEM.mic, s = MEM.session; MEM.mic = null;
+  try { if (m) await m.stop(); else if (s) await s.end(); } catch (_) {}
+  // أحداث النهاية قد تؤكد أخطاء مفتوحة
+  if (keep && s) for (const e of s.mistakes()) { MEM.errs.set(e.id, e); MEM.marks.set(memKey(e.location.surah, e.location.ayah, e.location.word), MEM_CLS[e.errorClass] || 'mwrong'); }
+  try { s?.dispose(); } catch (_) {}
+  MEM.session = null; MEM.on = false;
+  $('#memBar') && ($('#memBar').hidden = true); document.body.classList.remove('memming');
+  memPaint();
+  if (!keep) { MEM.errs.clear(); }
+}
+
+// التقييم: نسبة الكلمات السليمة مما قرأ، مع وزن لكل نوع خطأ
+function memScore(words, errs) {
+  const w = errs.reduce((t, e) => t + (MEM_W[e.errorClass] ?? 1), 0);
+  return words ? Math.max(0, Math.round(100 * (1 - w / words))) : 0;
+}
+const memGrade = s => s >= 95 ? ['ممتاز', '#2F8A6E'] : s >= 85 ? ['جيد جدًا', '#5C9A3A'] : s >= 70 ? ['جيد', '#E08A2E'] : ['يحتاج مراجعة', '#C2564C'];
+function memReport() {
+  const errs = [...MEM.errs.values()].sort((x, y) => (MEM.idx.get(memKey(x.location.surah, x.location.ayah, x.location.word)) ?? 0) - (MEM.idx.get(memKey(y.location.surah, y.location.ayah, y.location.word)) ?? 0));
+  const words = MEM.upto + 1;
+  if (words < 3) { memClear(); toast('لم يُسمع ما يكفي للتقييم'); return; }
+  const score = memScore(words, errs), [g, col] = memGrade(score);
+  const by = {}; for (const e of errs) by[e.errorClass] = (by[e.errorClass] || 0) + 1;
+  const log = store.get('memLog', []);
+  log.push({ d: new Date().toISOString(), s: MEM.s, from: MEM.from, to: MEM.to, words, total: MEM.keys.length, score, by,
+    errs: errs.map(e => [e.errorClass, e.location.ayah, e.location.word]) });
+  store.set('memLog', log.slice(-400));
+  const s = MEM.s;
+  sheet.style.height = '';
+  openSheet(`<div class="small">نتيجة مراجعة الحفظ</div>
+    <div class="title">سورة ${D.surahs[s - 1]}: الآيات ${AR(MEM.from)}–${AR(MEM.to)}</div>
+    <div class="mscore" style="--c:${col}"><b>${AR(score)}٪</b><span>${g}</span></div>
+    <div class="small" style="text-align:center">${AR(words)} من ${AR(MEM.keys.length)} كلمة · ${errs.length ? Object.entries(by).map(([k, n]) => `${MEM_NAME[k]}: ${AR(n)}`).join(' · ') : 'بلا أخطاء، بارك الله فيك'}</div>
+    ${errs.length ? `<div class="list" style="margin-top:8px">${errs.map(e => {
+      const k = memKey(e.location.surah, e.location.ayah, e.location.word);
+      return `<button class="item" data-k="${k}"><span class="mdot ${MEM_CLS[e.errorClass]}"></span>«${esc(MEM.text.get(k) || '')}» — ${MEM_NAME[e.errorClass]}<span class="p">الآية ${AR(e.location.ayah)}</span></button>`;
+    }).join('')}</div>` : ''}
+    <div class="row" style="margin-top:10px"><button class="tbtn" id="memAgain">إعادة المراجعة</button><button class="tbtn" id="memStats2">📈 مؤشر جودة الحفظ</button></div>
+    <div class="small" style="margin-top:8px;opacity:.7">محرك المراجعة: Tilawa (مفتوح المصدر، tilawa.dev)</div>`);
+  const range = [MEM.s, MEM.from, MEM.to];
+  sheet.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+    const [ss, a] = b.dataset.k.split(':').map(Number); sheet.hidden = true; $('#veil').hidden = true;
+    goToAyah(ss, a, true); setTimeout(() => simFollow(memEl(b.dataset.k)), 150);
+  });
+  $('#memAgain').onclick = () => { memClear(); showMemStart(range[0], range[1]); };
+  $('#memStats2').onclick = () => { memClear(); showMemStats(); };
+  sheet.addEventListener('click', e => { if (e.target.closest('.xclose')) memClear(); }, { once: true, capture: true });
+}
+
+// مؤشر جودة الحفظ: آخر تقييم لكل سورة، ومنحنى آخر المراجعات، ومواضع الخطأ المتكررة
+function showMemStats() {
+  const log = store.get('memLog', []);
+  sheet.style.height = '';
+  if (!log.length) { openSheet(`<div class="title">مؤشر جودة الحفظ</div><div class="small" style="margin-top:8px">لا توجد مراجعات بعد. اضغط مطوّلًا على آية واختر «مراجعة الحفظ».</div>`); return; }
+  const bySurah = new Map();
+  for (const r of log) { if (!bySurah.has(r.s)) bySurah.set(r.s, []); bySurah.get(r.s).push(r); }
+  // جودة السورة: متوسط آخر ثلاث مراجعات، والأحدث أثقل وزنًا
+  const q = rs => { const t = rs.slice(-3); let a = 0, w = 0; t.forEach((r, i) => { a += r.score * (i + 1); w += i + 1; }); return Math.round(a / w); };
+  let tot = 0, tw = 0; const rows = [];
+  for (const [s, rs] of [...bySurah].sort((x, y) => x[0] - y[0])) {
+    const v = q(rs), words = rs[rs.length - 1].words; tot += v * words; tw += words;
+    const prev = rs.length > 1 ? rs[rs.length - 2].score : null, last = rs[rs.length - 1].score;
+    rows.push({ s, v, n: rs.length, trend: prev == null ? '' : last > prev ? '↑' : last < prev ? '↓' : '=' });
+  }
+  const all = Math.round(tot / tw), [g, col] = memGrade(all);
+  const last = log.slice(-14);
+  const W0 = 320, H0 = 110, bw = W0 / Math.max(last.length, 7);
+  let chart = `<svg viewBox="0 0 ${W0} ${H0}" class="wchart" role="img" aria-label="آخر المراجعات">`;
+  [70, 85].forEach(t => chart += `<line x1="0" x2="${W0}" y1="${H0 - 16 - (H0 - 26) * t / 100}" y2="${H0 - 16 - (H0 - 26) * t / 100}" stroke="#bbb" stroke-dasharray="3 3"/>`);
+  last.forEach((r, i) => {
+    const h = (H0 - 26) * r.score / 100, x = W0 - (i + 1) * bw;
+    chart += `<rect x="${x + 3}" y="${H0 - 16 - h}" width="${bw - 6}" height="${h}" rx="3" fill="${memGrade(r.score)[1]}"/>`;
+    chart += `<text x="${x + bw / 2}" y="${H0 - 3}" text-anchor="middle" class="wd">${AR(r.score)}</text>`;
+  });
+  chart += '</svg>';
+  // أكثر الكلمات خطأً
+  const weak = new Map();
+  for (const r of log) for (const [, a, w] of r.errs || []) { const k = memKey(r.s, a, w); weak.set(k, (weak.get(k) || 0) + 1); }
+  const top = [...weak].filter(x => x[1] > 1).sort((x, y) => y[1] - x[1]).slice(0, 8);
+  openSheet(`<div class="small">مؤشر جودة الحفظ</div>
+    <div class="mscore" style="--c:${col}"><b>${AR(all)}٪</b><span>${g}</span></div>
+    <div class="small" style="text-align:center">${log.length === 1 ? 'مراجعة واحدة' : log.length === 2 ? 'مراجعتان' : AR(log.length) + (log.length <= 10 ? ' مراجعات' : ' مراجعة')} في ${bySurah.size === 1 ? 'سورة واحدة' : bySurah.size === 2 ? 'سورتين' : AR(bySurah.size) + (bySurah.size <= 10 ? ' سور' : ' سورة')}</div>
+    <div class="small" style="margin-top:8px;color:var(--ink)">آخر المراجعات (الأحدث يمينًا)</div>${chart}
+    <div class="list">${rows.map(r => `<button class="item" data-s="${r.s}"><span class="mbar"><i style="width:${r.v}%;background:${memGrade(r.v)[1]}"></i></span>سورة ${D.surahs[r.s - 1]}<span class="p">${AR(r.v)}٪ ${r.trend} · ${r.n === 1 ? 'مراجعة' : r.n === 2 ? 'مراجعتان' : AR(r.n) + (r.n <= 10 ? ' مراجعات' : ' مراجعة')}</span></button>`).join('')}</div>
+    ${top.length ? `<div class="small" style="margin-top:8px;color:var(--ink)">مواضع يتكرر فيها الخطأ</div><div class="list">${top.map(([k, n]) => {
+      const [s, a, w] = k.split(':').map(Number), t = (ayahWords(s, a).find(x => x[0] === w) || [0, ''])[1];
+      return `<button class="item" data-go="${s}:${a}">«${esc(t)}»<span class="p">${D.surahs[s - 1]} ${AR(a)} · ${n === 2 ? 'مرتان' : AR(n) + (n <= 10 ? ' مرات' : ' مرة')}</span></button>`;
+    }).join('')}</div>` : ''}`);
+  sheet.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = +b.dataset.s; closeAll(); goToAyah(s, 1); });
+  sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const [s, a] = b.dataset.go.split(':').map(Number); closeAll(); goToAyah(s, a, true); });
+}
 
 // ---------- الأوامر الصوتية ----------
 // يقول القارئ «مثاني» ثم اسم السورة أو «صفحة ١٠٠» أو «الجزء ٣» أو كلمات من القرآن.
@@ -1442,6 +1686,7 @@ $('#hSurah').onclick = () => {
     ${bookmark ? `<button class="bmrow" id="goBm">◆ علامة الوقوف: ${ayahTitle(...bookmark)}</button>` : ''}
     <button class="bmrow" id="showTipsBtn" style="background:#FBF6EC;color:#7A2430">💡 عرض التلميحات</button>
     ${SCAN ? `<button class="bmrow" id="scanBtn" style="background:#F4EFE3;color:#6B4E16">🖼 صفحات المصحف: ${store.get('scan', true) ? 'صور المصحف الأصلية' : 'الخط'}</button>` : ''}
+    <button class="bmrow" id="memStatsBtn" style="background:#F4EFE3;color:#6B4E16">📈 مؤشر جودة الحفظ</button>
     <button class="bmrow" id="visionBtn" style="background:#EEF2F8;color:#2F4F7A">👓 مقاس النظر: ${visionLabel(store.get('vision', 0))}</button>
     ${canFull() && !isStandalone() ? `<button class="bmrow" id="fullBtn" style="background:#EAF3EF;color:var(--accent)">⛶ ${inFull() ? 'الخروج من ملء الشاشة' : 'ملء الشاشة دون شريط العنوان'}</button>` : ''}
     <div class="list">${D.surahs.map((n, i) => `<button class="item" data-s="${i + 1}" data-p="${D.surahPage[i + 1]}"><span class="n">${AR(i + 1)}</span>سورة ${n}<span class="p">ص ${AR(D.surahPage[i + 1])}</span></button>`).join('')}</div>`);
@@ -1450,6 +1695,7 @@ $('#hSurah').onclick = () => {
   };
   $('#showTipsBtn').onclick = () => { store.set('hideTips', false); closeAll(); showTips(); };
   $('#visionBtn').onclick = showVision;
+  $('#memStatsBtn').onclick = showMemStats;
   if ($('#scanBtn')) $('#scanBtn').onclick = () => {
     const on = !store.get('scan', true); store.set('scan', on); closeAll();
     const pos = currentPos(); layout(); goToPos(pos); onScroll();

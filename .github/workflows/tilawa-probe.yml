@@ -11,7 +11,7 @@ jobs:
         with: { node-version: 22 }
       - name: Run engine on real recitation
         run: |
-          mkdir t && cd t && npm init -y >/dev/null && npm i @tilawa/core@2.0.1 onnxruntime-node@1.22.0 >/dev/null
+          mkdir t && cd t && npm init -y >/dev/null && ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm i @tilawa/core@2.0.1 onnxruntime-node@1.22.0 >/dev/null
           sudo apt-get install -y ffmpeg >/dev/null
           for a in 006 007 008; do curl -sL -o 002$a.mp3 https://everyayah.com/data/Alafasy_128kbps/002$a.mp3; done
           ffmpeg -v error -i "concat:002006.mp3|002007.mp3|002008.mp3" -ar 16000 -ac 1 full.wav
