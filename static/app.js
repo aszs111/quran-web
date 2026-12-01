@@ -1131,7 +1131,7 @@ const TIPS = [
   'زر «نص» أعلى الشاشة يعرض القرآن نصًّا بخط المصحف يلتف مع الشاشة، وتكبّره وتصغّره بإصبعين.',
   'انقر نقرتين على أي كلمة ليظهر معناها من كتاب «السراج في بيان غريب القرآن» للخضيري.',
   'في نافذة التلاوة اضغط «☆ افتراضي» أمام اسم القارئ، فإذا طلبت التلاوة من القائمة بدأ التشغيل بصوته مباشرة.',
-'مراجعة الحفظ: اضغط مطوّلًا على آية واختر «مراجعة الحفظ»، فتُخفى الكلمات وتتلو من حفظك، ويكشف التطبيق الكلمة المبدّلة والمتروكة والزائدة، ثم يعطيك تقييمًا. وتجد «مؤشر جودة الحفظ» في فهرس السور.',
+'مراجعة الحفظ: اضغط مطوّلًا على آية واختر «مراجعة الحفظ»، فتُخفى الكلمات وتتلو من حفظك، ويكشف التطبيق الكلمة المبدّلة والمتروكة والزائدة، ثم يعطيك تقييمًا. وزر «أعد الآية» يعيد الآية التي أنت فيها، و«من البداية» يعيد المقطع كله. وتجد «مؤشر جودة الحفظ» في فهرس السور.',
     'اضغط زر الميكروفون أعلى الشاشة وقل: «سورة النور» للانتقال إلى السورة، أو «ابحث الصبر» للبحث في الكلمات، أو «صفحة ١٠٠»، أو «الجزء ٣». والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مثاني» ثم الأمر، مثل «مثاني سورة آل عمران».',
   'اضغط ضغطة مطوّلة على رقم الآية لتضع علامة الوقوف، فتتلوّن الآية وتعرف أين انتهيت. والضغطة نفسها تزيلها.',
   'انقر اسم السورة أعلى الشاشة لفهرس السور، وفيه الانتقال إلى علامة الوقوف وإعادة عرض التلميحات وملء الشاشة دون شريط العنوان، ورقم الصفحة للانتقال إلى صفحة، والجزء لقائمة الأجزاء.',
@@ -1367,11 +1367,7 @@ async function startMem(s, from, to, prepared) {
       onProgress: p => { if (MEM.on) memStatus(p.fromCache ? 'يجهّز محرك المراجعة…' : `تنزيل نموذج المراجعة (مرة واحدة): ${AR(Math.round(p.fraction * 100))}٪`); }
     });
     if (!MEM.on) { prepared?.release?.(); return; }
-    const session = MEM.tilawa.startMemorization({ surah: s, fromAyah: from, toAyah: to }, { confirm: { after: 'next-word' } });
-    MEM.session = session;
-    session.subscribe(memEvent);
-    MEM.mic = await MEM.tilawa.listen(session, prepared ? { prepared } : {});
-    memStatus('ابدأ التلاوة من حفظك…');
+    await memListen(from, prepared);
   } catch (e) {
     prepared?.release?.();
     const why = e?.reason === 'denied' ? 'اسمح للمتصفح باستعمال الميكروفون، ثم أعد المحاولة.'
@@ -1380,6 +1376,31 @@ async function startMem(s, from, to, prepared) {
       : 'تعذّر تشغيل محرك المراجعة. تأكد من الاتصال بالإنترنت لأول مرة، ثم أعد المحاولة.';
     memStatus(why); console.error(e);
   }
+}
+// جلسة استماع من آية معيّنة إلى آخر المقطع
+async function memListen(fromAyah, prepared) {
+  const session = MEM.tilawa.startMemorization({ surah: MEM.s, fromAyah, toAyah: MEM.to }, { confirm: { after: 'next-word' } });
+  MEM.session = session;
+  MEM.unsub = session.subscribe(memEvent);
+  MEM.mic = await MEM.tilawa.listen(session, prepared ? { prepared } : {});
+  memStatus(fromAyah === MEM.from ? 'ابدأ التلاوة من حفظك…' : `أعد تلاوة الآية ${AR(fromAyah)}…`);
+}
+// «أعد الآية»: تُخفى الآية الحالية وما بعدها وتُمحى أخطاؤها، وتبدأ جلسة جديدة منها. «من البداية»: المقطع كله.
+async function memRestart(whole) {
+  if (!MEM.on || !MEM.tilawa) return;
+  const prepared = MEM_LIB?.prepareMicrophone?.();   // داخل النقرة نفسها
+  const curKey = MEM.keys[Math.max(0, MEM.upto)], ayah = whole ? MEM.from : +curKey.split(':')[1];
+  const cut = MEM.idx.get(memKey(MEM.s, ayah, ayahWords(MEM.s, ayah)[0]?.[0] ?? 1)) ?? 0;
+  try { MEM.unsub?.(); } catch (_) {}
+  const m = MEM.mic, old = MEM.session; MEM.mic = null; MEM.session = null;
+  try { if (m) await m.stop(); } catch (_) {}
+  try { old?.dispose(); } catch (_) {}
+  for (const [id, e] of MEM.errs) if ((MEM.idx.get(memKey(e.location.surah, e.location.ayah, e.location.word)) ?? 0) >= cut) MEM.errs.delete(id);
+  for (const k of [...MEM.marks.keys()]) if ((MEM.idx.get(k) ?? 0) >= cut) MEM.marks.delete(k);
+  MEM.gaps = MEM.gaps.filter(([a]) => a < cut);
+  MEM.upto = cut - 1;
+  memPaint(); memCount(); simFollow(memEl(MEM.keys[cut]));
+  try { await memListen(ayah, prepared); } catch (e) { prepared?.release?.(); memStatus('تعذّر تشغيل الميكروفون، أعد المحاولة.'); }
 }
 function memEvent(e) {
   if (!MEM.on) return;
@@ -1416,6 +1437,7 @@ function memBar() {
     bar = document.createElement('div'); bar.id = 'memBar';
     bar.innerHTML = `<div class="simTop"><span class="mtitle">مراجعة الحفظ</span><button data-m="x" class="sx" aria-label="إلغاء المراجعة">✕</button></div>
       <div class="mstat" id="memStatus"></div><div class="mcount" id="memCount"></div>
+      <div class="mbtns"><button data-m="ayah" class="tbtn">↻ أعد الآية</button><button data-m="restart" class="tbtn">⟲ من البداية</button></div>
       <div class="mbtns"><button data-m="peek" class="tbtn">👁 إظهار الكلمات</button><button data-m="end" class="tbtn mainb">إنهاء وعرض النتيجة</button></div>`;
     document.body.appendChild(bar);
     bar.onclick = e => { const b = e.target.closest('button'); if (b) memCmd(b.dataset.m); };
@@ -1430,6 +1452,7 @@ function memCount() {
   if (n) memStatus('أستمع…');
 }
 async function memCmd(c) {
+  if (c === 'ayah' || c === 'restart') return memRestart(c === 'restart');
   if (c === 'peek') { MEM.peek = !MEM.peek; $('#memBar [data-m="peek"]').textContent = MEM.peek ? '🙈 إخفاء الكلمات' : '👁 إظهار الكلمات'; memPaint(); return; }
   if (c === 'x') { await memStop(); memClear(); return; }
   if (c === 'end') {
@@ -1440,6 +1463,7 @@ async function memCmd(c) {
 }
 async function memStop(keep) {
   const m = MEM.mic, s = MEM.session; MEM.mic = null;
+  if (!keep) try { MEM.unsub?.(); } catch (_) {}
   try { if (m) await m.stop(); else if (s) await s.end(); } catch (_) {}
   // أحداث النهاية قد تؤكد أخطاء مفتوحة
   if (keep && s) for (const e of s.mistakes()) if (!MEM.errs.has(e.id)) memConfirm(e, memKey(e.location.surah, e.location.ayah, e.location.word));
