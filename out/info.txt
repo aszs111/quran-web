@@ -1,0 +1,28 @@
+Title:           ACDSeePrint Job
+Author:          BM
+Creator:         PScript5.dll Version 5.2
+Producer:        Acrobat Distiller 7.0 (Windows)
+CreationDate:    Tue Aug  8 23:02:52 2017 UTC
+ModDate:         Wed Aug  9 22:33:48 2017 UTC
+Custom Metadata: no
+Metadata Stream: yes
+Tagged:          no
+UserProperties:  no
+Suspects:        no
+Form:            AcroForm
+JavaScript:      no
+Pages:           306
+Encrypted:       no
+Page size:       451.22 x 698 pts
+Page rot:        0
+File size:       5328367 bytes
+Optimized:       no
+PDF version:     1.6
+page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio
+--------------------------------------------------------------------------------------------
+   1     0 image     941  1455  icc     3   8  jpeg   no      1292  0   150   150  195K 4.9%
+   2     1 stencil  1692  2759  -       1   1  jbig2  no      1215  0   285   285 2780B 0.5%
+   3     2 stencil  1692  2759  -       1   1  jbig2  no         7  0   285   285 9.93K 1.7%
+   4     3 stencil  1692  2759  -       1   1  jbig2  no        11  0   285   285 2994B 0.5%
+   5     4 stencil  1687  2759  -       1   1  jbig2  no        15  0   285   285 19.3K 3.4%
+   6     5 stencil  1692  2759  -       1   1  jbig2  no        19  0   285   285 10.3K 1.8%
