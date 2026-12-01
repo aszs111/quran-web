@@ -1,0 +1,40 @@
+name: Book build (التبيان)
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sfL -A "Mozilla/5.0" -o t.json https://files.turath.io/books-v3/1969.json
+          python3 scripts/build_book.py prep t.json jobs.json
+      - uses: actions/upload-artifact@v4
+        with: { name: jobs, path: jobs.json }
+  shard:
+    needs: prep
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { k: [0,1,2,3,4,5,6,7,8,9,10,11] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: jobs }
+      - run: |
+          pip install -q catt-tashkeel onnxruntime
+          SHARD=${{ matrix.k }}/12 python3 scripts/build_book.py shard jobs.json res_${{ matrix.k }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: res-${{ matrix.k }}, path: res_${{ matrix.k }}.json }
+  merge:
+    needs: shard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - run: |
+          pip install -q catt-tashkeel onnxruntime
+          python3 scripts/build_book.py merge jobs.json tibyan.json res_*.json
+          git init -q s && cd s && git remote add origin https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          cp ../tibyan.json . && git add tibyan.json && git -c user.name=book -c user.email=book@x commit -qm tibyan && git push -qf origin HEAD:book-out
