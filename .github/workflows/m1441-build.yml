@@ -1,0 +1,54 @@
+name: Mushaf 1441 build
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -q pillow numpy fonttools brotli
+      - name: Build site data (QPC2)
+        run: bash scripts/build_site.sh
+      - name: Page boundaries QPC1 vs QPC2, slot types, stroke
+        run: |
+          python3 - <<'PY'
+          import json
+          def page(e,p): return json.load(open(f'src/layout/mushaf/{e}/page-{p:03d}.json'))
+          def rng(d):
+              ws=[w['location'] for l in d['lines'] for w in (l.get('words') or [])]
+              return ws[0].rsplit(':',1)[0], ws[-1].rsplit(':',1)[0]
+          diff=[p for p in range(1,605) if rng(page('QPC1',p))!=rng(page('QPC2',p))]
+          print('page boundary differences:', len(diff), diff[:30])
+          m=json.load(open('site/data/mushaf.json'))['pages']
+          json.dump([''.join(l[0] for l in pg) for pg in m], open('scripts/slot_types.json','w'))
+          json.dump([0.0]*604, open('scripts/page_stroke.json','w'))
+          print('slots p1-3', [''.join(l[0] for l in pg) for pg in m[:3]])
+          PY
+          ls src/layout/fonts/QPC2 | head -3; ls src/layout/fonts/QPC2 | grep -i bsml || true
+      - name: Measure line widths
+        run: |
+          mkdir -p /tmp/mw && cd /tmp/mw && npm init -y >/dev/null && npm i playwright@1.56.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cd $GITHUB_WORKSPACE && cp scripts/measure_lines.mjs /tmp/mw/ && node /tmp/mw/measure_lines.mjs site scripts/line_widths.json
+      - name: Build 1441 page images
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libopenjp2-tools >/dev/null
+          ID=MushafMadinaHafsGreen1441
+          curl -sfL -o /tmp/hq.tar "https://archive.org/download/$ID/${ID}HQ_jp2.tar"
+          mkdir -p /tmp/jp2raw /tmp/jp2 && tar xf /tmp/hq.tar -C /tmp/jp2raw && rm /tmp/hq.tar
+          # تصغير إلى النصف (نحو ٢٠٠٠ بكسل عرضًا) يكفي لصورة بعرض ١٠٨٠
+          find /tmp/jp2raw -name '*.jp2' | xargs -P 4 -I{} sh -c 'f={}; b=$(basename $f .jp2); opj_decompress -i $f -o /tmp/jp2/$b.png -r 1 >/dev/null 2>&1'
+          rm -rf /tmp/jp2raw; ls /tmp/jp2 | wc -l
+          for f in /tmp/jp2/*.png; do mv "$f" "${f%.png}.jp2"; done
+          rm -rf static/scan && python3 scripts/build_scan.py /tmp/jp2 static/scan
+          du -sh static/scan; ls static/scan | wc -l
+      - name: Commit to branch m1441
+        run: |
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git checkout -b m1441
+          git add scripts/line_widths.json scripts/page_stroke.json scripts/slot_types.json static/scan
+          git commit -qm "مصحف المدينة ١٤٤١: صور الصفحات بخلفية بيج، وعروض الأسطر وأنواع الخانات لتقسيم ١٤٢١/١٤٤١"
+          git push -qf origin m1441
