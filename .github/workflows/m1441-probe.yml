@@ -1,0 +1,47 @@
+name: Mushaf 1441 probe
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare layouts and fetch sample pages
+        run: |
+          mkdir -p out ml && cd ml
+          curl -sfL https://codeload.github.com/zonetecde/mushaf-layout/tar.gz/refs/heads/v2 | tar xz --strip-components=1
+          python3 - <<'PY' > ../out/layout.txt
+          import json
+          def page(e,p): return json.load(open(f'mushaf/{e}/page-{p:03d}.json'))
+          def sig(d): return [(l['words'][0]['location'], l['words'][-1]['location']) for l in d['lines'] if l.get('words')]
+          diff=[]; dl=0
+          for p in range(1,605):
+              a,b=sig(page('QPC1',p)),sig(page('QPC2',p))
+              if a!=b: diff.append(p); dl+=sum(1 for x,y in zip(a,b) if x!=y)+abs(len(a)-len(b))
+          print('pages differing:',len(diff),'lines differing:',dl)
+          print('first:',diff[:40])
+          for p in (diff[:3]+[7,50,300]):
+              for e in ('QPC1','QPC2'):
+                  print(p,e,' || '.join(l.get('text','')[-25:] for l in page(e,p)['lines'] if l.get('words')))
+          PY
+          cd ..
+          ID=MushafMadinaHafsGreen1441
+          curl -sfL -o out/pn.json https://archive.org/download/$ID/${ID}HQ_page_numbers.json || true
+          python3 - <<'PY' > out/leaves.txt
+          import json
+          try:
+            d=json.load(open('out/pn.json')); pages=d.get('pages',d)
+            for x in pages[:60]: print(x)
+          except Exception as e: print('err',e)
+          PY
+          cat out/layout.txt; head -60 out/leaves.txt
+          sudo apt-get update -qq && sudo apt-get install -y -qq libopenjp2-tools imagemagick >/dev/null
+          for L in 0010 0011 0012 0013 0014 0057 0307; do
+            curl -sfL -o p.jp2 "https://archive.org/download/$ID/${ID}HQ_jp2.tar/${ID}HQ_jp2%2F${ID}HQ_$L.jp2" || continue
+            opj_decompress -i p.jp2 -o p.png -r 2 >/dev/null 2>&1 && convert p.png -resize 700x out/leaf$L.png && identify p.png >> out/sizes.txt
+          done
+          ls -la out
+      - name: Save
+        run: |
+          git init -q s && cd s && git remote add origin https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          cp -r ../out . && git add out && git -c user.name=probe -c user.email=probe@x commit -qm probe && git push -qf origin HEAD:probe-1441
