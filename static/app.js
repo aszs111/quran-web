@@ -1127,6 +1127,7 @@ const TIPS = [
   'زر «نص» أعلى الشاشة يعرض القرآن نصًّا بخط المصحف يلتف مع الشاشة، وتكبّره وتصغّره بإصبعين.',
   'انقر نقرتين على أي كلمة ليظهر معناها من كتاب «السراج في بيان غريب القرآن» للخضيري.',
   'في نافذة التلاوة اضغط «☆ افتراضي» أمام اسم القارئ، فإذا طلبت التلاوة من القائمة بدأ التشغيل بصوته مباشرة.',
+  'اضغط زر الميكروفون أعلى الشاشة وقل اسم السورة، أو «صفحة ١٠٠»، أو «الجزء ٣»، أو كلمات من القرآن للبحث. والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مثاني» ثم الأمر، مثل «مثاني آل عمران».',
   'اضغط ضغطة مطوّلة على رقم الآية لتضع علامة الوقوف، فتتلوّن الآية وتعرف أين انتهيت. والضغطة نفسها تزيلها.',
   'انقر اسم السورة أعلى الشاشة لفهرس السور، وفيه الانتقال إلى علامة الوقوف وإعادة عرض التلميحات وملء الشاشة دون شريط العنوان، ورقم الصفحة للانتقال إلى صفحة، والجزء لقائمة الأجزاء.',
   'الورد: اضغط ضغطة مطوّلة على أي آية واختر «الورد»، فتحدد مدة ختمتك، ويتابع التطبيق قراءتك ويعطيك تقارير يومية وكل ٣ أيام وأسبوعية.',
@@ -1271,6 +1272,102 @@ $('#hSearch').onclick = () => {
   };
   setTimeout(() => inp.focus(), 50);
 };
+
+// ---------- الأوامر الصوتية ----------
+// يقول القارئ «مثاني» ثم اسم السورة أو «صفحة ١٠٠» أو «الجزء ٣» أو كلمات من القرآن.
+// نقرة على زر الميكروفون: استماع لأمر واحد. ضغطة مطولة: استماع دائم ينتظر كلمة «مثاني».
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const VNUM = { 'واحد': 1, 'احد': 1, 'اثنين': 2, 'اثنان': 2, 'ثلاث': 3, 'ثلاثه': 3, 'اربع': 4, 'اربعه': 4, 'خمس': 5, 'خمسه': 5, 'ست': 6, 'سته': 6,
+  'سبع': 7, 'سبعه': 7, 'ثمان': 8, 'ثماني': 8, 'ثمانيه': 8, 'تسع': 9, 'تسعه': 9, 'عشر': 10, 'عشره': 10, 'عشرين': 20, 'ثلاثين': 30, 'اربعين': 40,
+  'خمسين': 50, 'ستين': 60, 'سبعين': 70, 'ثمانين': 80, 'تسعين': 90, 'ميه': 100, 'مائه': 100, 'ماه': 100, 'مئه': 100, 'ميتين': 200, 'مئتين': 200, 'مائتين': 200,
+  'الاول': 1, 'الثاني': 2, 'الثالث': 3, 'الرابع': 4, 'الخامس': 5, 'السادس': 6, 'السابع': 7, 'الثامن': 8, 'التاسع': 9, 'العاشر': 10 };
+function voiceNumber(t) {
+  const d = t.replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).match(/\d+/);
+  if (d) return +d[0];
+  let n = 0, any = false;
+  for (let w of normAr(t).split(' ')) {
+    w = w.replace(/^و/, '');
+    const h = w.match(/^(ثلاث|اربع|خمس|ست|سبع|ثمان|تسع)(ميه|مائه|مئه)$/);
+    if (h) { n += VNUM[h[1]] * 100; any = true; continue; }
+    if (w === 'عشر' && n && n < 10) { n += 10; any = true; continue; }
+    if (VNUM[w] != null) { n += VNUM[w]; any = true; }
+  }
+  return any ? n : 0;
+}
+const vnorm = t => normAr(t).replace(/^(سوره|سورة)\s+/, '').split(' ').map(w => w.replace(/^ال(?=..)/, '')).join('');
+function voiceSurah(t) {
+  const q = vnorm(t); if (q.length < 2) return 0;
+  let best = 0, bestD = 99;
+  D.surahs.forEach((nm, i) => {
+    const k = vnorm(nm); const d = k === q ? 0 : lev(k, q);
+    if (d < bestD) { bestD = d; best = i + 1; }
+  });
+  return bestD <= Math.max(1, Math.floor(vnorm(D.surahs[best - 1]).length / 4)) ? best : 0;
+}
+function lev(a, b) {
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+// ينفّذ الأمر، ويرجع true إن فهمه
+function voiceCommand(raw, needWake) {
+  let t = raw.trim();
+  const w = t.match(/(^|\s)(ال)?مثاني\s*/);
+  if (needWake && !w) return false;
+  if (w) t = t.slice(w.index + w[0].length).trim();
+  if (!t) return false;
+  const n = normAr(t);
+  if (/^(ال)?(صفح|ص\b)/.test(n)) {
+    const p = voiceNumber(t.replace(/^\S+/, ''));
+    if (p >= 1 && p <= 604) { closeAll(); goToPageAny(p); toast(`صفحة ${AR(p)}`); return true; }
+  }
+  if (/^(ال)?جز/.test(n)) {
+    const j = voiceNumber(t.replace(/^\S+/, ''));
+    if (j >= 1 && j <= 30) { closeAll(); goToAyah(...JUZ[j - 1]); toast(`الجزء ${JUZ_NAMES[j - 1]}`); return true; }
+  }
+  const s = voiceSurah(t);
+  if (s) { closeAll(); goToAyah(s, 1); toast(`سورة ${D.surahs[s - 1]}`); return true; }
+  // غير ذلك: بحث في كلمات القرآن
+  store.set('lastSearch', t); closeAll(); $('#hSearch').click();
+  return true;
+}
+const VOICE = { rec: null, always: false, busy: false };
+function voiceStart(always) {
+  if (!SR) return;
+  voiceStop();
+  const r = new SR(); VOICE.rec = r; VOICE.always = always;
+  r.lang = 'ar-SA'; r.interimResults = false; r.continuous = always; r.maxAlternatives = 3;
+  r.onresult = e => {
+    const res = e.results[e.results.length - 1]; if (!res.isFinal) return;
+    const alts = [...res].map(x => x.transcript);
+    if (!always) voiceStop();
+    if (!alts.some(a => voiceCommand(a, always)) && !always) toast(`لم أفهم: ${alts[0]}`);
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { VOICE.always = false; toast('اسمح للمتصفح باستعمال الميكروفون'); }
+  };
+  r.onend = () => {
+    if (VOICE.always && VOICE.rec === r) { setTimeout(() => { if (VOICE.always && VOICE.rec === r) try { r.start(); } catch (_) {} }, 300); return; }
+    if (VOICE.rec === r) voiceStop();
+  };
+  try { r.start(); } catch (_) {}
+  $('#hMic').classList.add(always ? 'always' : 'on');
+  toast(always ? 'الاستماع الدائم: قل «مثاني» ثم السورة أو الصفحة أو الكلمات' : 'تكلّم: اسم السورة أو «صفحة ١٠٠» أو كلمات من القرآن');
+}
+function voiceStop() {
+  const r = VOICE.rec; VOICE.rec = null; VOICE.always = false;
+  if (r) try { r.abort(); } catch (_) {}
+  $('#hMic').classList.remove('on', 'always');
+}
+if (SR) {
+  const mic = $('#hMic'); mic.hidden = false; let lt = 0, longDone = false;
+  mic.addEventListener('pointerdown', () => { longDone = false; lt = setTimeout(() => { longDone = true; VOICE.always ? (voiceStop(), toast('أُوقف الاستماع الدائم')) : voiceStart(true); }, 600); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => mic.addEventListener(ev, () => clearTimeout(lt)));
+  mic.addEventListener('click', () => { if (longDone) return; VOICE.rec ? voiceStop() : voiceStart(false); });
+  mic.addEventListener('contextmenu', e => e.preventDefault());
+}
 
 // ---------- مقاس النظر: تهيئة القراءة لمن يحتاج نظارة قراءة ----------
 // لا تصحح الشاشة النظر، لكن الخط الأكبر والأثقل يريح العين ويسمح بإبعاد الجوال.

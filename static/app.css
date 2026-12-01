@@ -146,6 +146,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 /* البحث */
 .hsearch { width: 34px; height: 34px; display: grid; place-items: center; }
 .hsearch svg { width: 24px; height: 24px; fill: var(--accent); }
+#hMic { border-radius: 50%; -webkit-touch-callout: none; user-select: none; }
+#hMic.on { background: rgba(194,86,76,.18); } #hMic.on svg { fill: #C2564C; }
+#hMic.always { background: #C2564C; animation: micpulse 1.6s ease-in-out infinite; } #hMic.always svg { fill: #fff; }
+@keyframes micpulse { 50% { box-shadow: 0 0 0 6px rgba(194,86,76,.25); } }
 .sbox { display: flex; gap: 8px; margin: 8px 0; }
 .sbox .inp { text-align: right; }
 .scount { font-size: 18px; color: var(--muted); margin-bottom: 4px; }
