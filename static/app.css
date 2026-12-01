@@ -94,6 +94,8 @@ button { font-family: inherit; color: inherit; background: none; border: 0; padd
 .rec { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 12px; font-size: 21px; text-align: right; }
 .rec .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--accent); flex: none; }
 .rec.on .dot { background: radial-gradient(var(--accent) 45%, transparent 50%); }
+.rec .def { margin-inline-start: auto; flex: none; font-size: 16px; padding: 1px 10px; border-radius: 12px; border: 1.5px solid #c9b27a; color: #8a6d2e; }
+.rec .def.on { background: #B08A3E; border-color: #B08A3E; color: #fff; }
 .ctrls { display: flex; justify-content: center; align-items: center; gap: 24px; }
 .cbtn { width: 52px; height: 52px; border-radius: 50%; background: #dfe9e5; display: grid; place-items: center; }
 .cbtn.main { width: 68px; height: 68px; background: var(--accent); }

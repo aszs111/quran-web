@@ -718,7 +718,7 @@ sheet.addEventListener('click', e => { if (e.target.closest('.xclose')) { e.stop
 $('#menu').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !selected) return;
   if (b.dataset.act === 'tafsir') showTafsir(...selected);
-  if (b.dataset.act === 'recite') showAudio(...selected);
+  if (b.dataset.act === 'recite') showAudio(...selected, true);
   if (b.dataset.act === 'copy') showCopy(...selected);
   if (b.dataset.act === 'wird') { setSelected(null); showWird(); }
   if (b.dataset.act === 'tadabbur') { const p = D.ayahPage.get(selected.join(':')); setSelected(null); showTadabbur(p); }
@@ -889,14 +889,18 @@ function paintAudio() {
   const i = $('#aIcon'); if (!i) return;
   i.setAttribute('d', !player.paused ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M8 5l11 7-11 7z');
 }
-function showAudio(s, a) {
+// القارئ الافتراضي: إن اختاره القارئ، يبدأ التشغيل بصوته مباشرة عند طلب التلاوة من القائمة
+const defRec = () => { const d = store.get('defaultReciter', -1); return d >= 0 && d < RECITERS.length ? d : -1; };
+function showAudio(s, a, fromMenu = false) {
   Object.assign(A, { s, a, start: [s, a] });
+  const def = defRec();
+  if (fromMenu && def >= 0) { A.rec = def; store.set('reciter', def); }
   sheet.style.height = '';
   openSheet(`
     <div class="small">التلاوة</div>
     <div class="title" id="aTitle">${ayahTitle(s, a)}</div>
     <div class="small" style="margin-top:6px;color:var(--ink)">القارئ</div>
-    <div class="reciters">${RECITERS.map((r, i) => `<button class="rec${i === A.rec ? ' on' : ''}" data-i="${i}"><span class="dot"></span>${r[0]}</button>`).join('')}</div>
+    <div class="reciters">${RECITERS.map((r, i) => `<button class="rec${i === A.rec ? ' on' : ''}" data-i="${i}"><span class="dot"></span>${r[0]}<span class="def${i === def ? ' on' : ''}" data-d="${i}">${i === def ? '★ افتراضي' : '☆ افتراضي'}</span></button>`).join('')}</div>
     <div class="ctrls">
       <button class="cbtn" id="aStop" aria-label="إيقاف"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
       <button class="cbtn main" id="aPlay" aria-label="تشغيل"><svg viewBox="0 0 24 24"><path id="aIcon" d="M8 5l11 7-11 7z"/></svg></button>
@@ -912,6 +916,13 @@ function showAudio(s, a) {
   const rateLbl = () => $('#aRate').textContent = '×' + AR(String(A.rate).replace('.', '٫'));
   rateLbl();
   sheet.querySelector('.reciters').onclick = e => {
+    const d = e.target.closest('.def');
+    if (d) { // تفعيل القارئ الافتراضي أو إلغاؤه
+      const i = +d.dataset.d, was = defRec() === i;
+      store.set('defaultReciter', was ? -1 : i);
+      sheet.querySelectorAll('.def').forEach(x => { const on = !was && +x.dataset.d === i; x.classList.toggle('on', on); x.textContent = (on ? '★' : '☆') + ' افتراضي'; });
+      if (was) return;
+    }
     const b = e.target.closest('.rec'); if (!b) return;
     A.rec = +b.dataset.i; store.set('reciter', A.rec);
     sheet.querySelectorAll('.rec').forEach(x => x.classList.toggle('on', x === b));
@@ -935,6 +946,7 @@ function showAudio(s, a) {
   simNote();
   sheet.querySelector('.reciters').addEventListener('click', simNote);
   $('#aSim').onclick = () => startSim(A.s, A.a);
+  if (fromMenu && def >= 0) playAyah();
 }
 
 // ---------- المطابقة: تظليل الكلمة التي يتلوها القارئ ----------
@@ -1114,6 +1126,7 @@ const TIPS = [
   'اضغط ضغطة مطوّلة على أي آية لتظهر قائمة فيها: التلاوة بأصوات عدد من القراء، وتفسير السعدي.',
   'زر «نص» أعلى الشاشة يعرض القرآن نصًّا بخط المصحف يلتف مع الشاشة، وتكبّره وتصغّره بإصبعين.',
   'انقر نقرتين على أي كلمة ليظهر معناها من كتاب «السراج في بيان غريب القرآن» للخضيري.',
+  'في نافذة التلاوة اضغط «☆ افتراضي» أمام اسم القارئ، فإذا طلبت التلاوة من القائمة بدأ التشغيل بصوته مباشرة.',
   'اضغط ضغطة مطوّلة على رقم الآية لتضع علامة الوقوف، فتتلوّن الآية وتعرف أين انتهيت. والضغطة نفسها تزيلها.',
   'انقر اسم السورة أعلى الشاشة لفهرس السور، وفيه الانتقال إلى علامة الوقوف وإعادة عرض التلميحات وملء الشاشة دون شريط العنوان، ورقم الصفحة للانتقال إلى صفحة، والجزء لقائمة الأجزاء.',
   'الورد: اضغط ضغطة مطوّلة على أي آية واختر «الورد»، فتحدد مدة ختمتك، ويتابع التطبيق قراءتك ويعطيك تقارير يومية وكل ٣ أيام وأسبوعية.',
