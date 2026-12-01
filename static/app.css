@@ -17,9 +17,9 @@ button { font-family: inherit; color: inherit; background: none; border: 0; padd
 
 #top {
   position: fixed; inset: 0 0 auto 0; z-index: 5; background: var(--bg);
-  padding: calc(env(safe-area-inset-top) + 2px) 18px 2px; display: flex; align-items: center;
+  padding: calc(env(safe-area-inset-top) + 2px) 14px 2px; display: flex; align-items: center;
   border-bottom: 1px solid rgba(102,114,122,.18); height: calc(env(safe-area-inset-top) + 40px);
-  display: grid; grid-template-columns: 1fr auto 1fr auto auto; gap: 10px;
+  display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto auto auto; gap: 8px;
 }
 .hcell { font-size: 21px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hcell.start { text-align: right; } .hcell.end { text-align: left; }

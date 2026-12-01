@@ -1127,7 +1127,7 @@ const TIPS = [
   'زر «نص» أعلى الشاشة يعرض القرآن نصًّا بخط المصحف يلتف مع الشاشة، وتكبّره وتصغّره بإصبعين.',
   'انقر نقرتين على أي كلمة ليظهر معناها من كتاب «السراج في بيان غريب القرآن» للخضيري.',
   'في نافذة التلاوة اضغط «☆ افتراضي» أمام اسم القارئ، فإذا طلبت التلاوة من القائمة بدأ التشغيل بصوته مباشرة.',
-  'اضغط زر الميكروفون أعلى الشاشة وقل اسم السورة، أو «صفحة ١٠٠»، أو «الجزء ٣»، أو كلمات من القرآن للبحث. والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مثاني» ثم الأمر، مثل «مثاني آل عمران».',
+  'اضغط زر الميكروفون أعلى الشاشة وقل: «سورة النور» للانتقال إلى السورة، أو «ابحث الصبر» للبحث في الكلمات، أو «صفحة ١٠٠»، أو «الجزء ٣». والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مثاني» ثم الأمر، مثل «مثاني سورة آل عمران».',
   'اضغط ضغطة مطوّلة على رقم الآية لتضع علامة الوقوف، فتتلوّن الآية وتعرف أين انتهيت. والضغطة نفسها تزيلها.',
   'انقر اسم السورة أعلى الشاشة لفهرس السور، وفيه الانتقال إلى علامة الوقوف وإعادة عرض التلميحات وملء الشاشة دون شريط العنوان، ورقم الصفحة للانتقال إلى صفحة، والجزء لقائمة الأجزاء.',
   'الورد: اضغط ضغطة مطوّلة على أي آية واختر «الورد»، فتحدد مدة ختمتك، ويتابع التطبيق قراءتك ويعطيك تقارير يومية وكل ٣ أيام وأسبوعية.',
@@ -1295,14 +1295,14 @@ function voiceNumber(t) {
   return any ? n : 0;
 }
 const vnorm = t => normAr(t).replace(/^(سوره|سورة)\s+/, '').split(' ').map(w => w.replace(/^ال(?=..)/, '')).join('');
-function voiceSurah(t) {
+function voiceSurah(t, exact = false) {
   const q = vnorm(t); if (q.length < 2) return 0;
   let best = 0, bestD = 99;
   D.surahs.forEach((nm, i) => {
     const k = vnorm(nm); const d = k === q ? 0 : lev(k, q);
     if (d < bestD) { bestD = d; best = i + 1; }
   });
-  return bestD <= Math.max(1, Math.floor(vnorm(D.surahs[best - 1]).length / 4)) ? best : 0;
+  return bestD <= (exact ? 0 : Math.max(1, Math.floor(vnorm(D.surahs[best - 1]).length / 4))) ? best : 0;
 }
 function lev(a, b) {
   const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]);
@@ -1327,10 +1327,23 @@ function voiceCommand(raw, needWake) {
     const j = voiceNumber(t.replace(/^\S+/, ''));
     if (j >= 1 && j <= 30) { closeAll(); goToAyah(...JUZ[j - 1]); toast(`الجزء ${JUZ_NAMES[j - 1]}`); return true; }
   }
-  const s = voiceSurah(t);
+  // «ابحث …» أو «كلمة …»: بحث في كلمات القرآن
+  const f = t.match(/^(ابحث|إبحث|بحث|البحث|كلمه|كلمة|كلمات)\s+(عن\s+)?/);
+  if (f) return voiceFind(t.slice(f[0].length));
+  // «سورة …»: انتقال إلى السورة وحدها
+  if (/^سور[ةه]\s/.test(t)) {
+    const s = voiceSurah(t);
+    if (s) { closeAll(); goToAyah(s, 1); toast(`سورة ${D.surahs[s - 1]}`); } else toast(`لم أجد سورة باسم: ${t.replace(/^سور[ةه]\s+/, '')}`);
+    return true;
+  }
+  // الاسم وحده: سورة إن طابق اسمها تمامًا، وإلا بحث في الكلمات
+  const s = voiceSurah(t, true);
   if (s) { closeAll(); goToAyah(s, 1); toast(`سورة ${D.surahs[s - 1]}`); return true; }
-  // غير ذلك: بحث في كلمات القرآن
-  store.set('lastSearch', t); closeAll(); $('#hSearch').click();
+  return voiceFind(t);
+}
+function voiceFind(q) {
+  q = q.trim(); if (!q) return false;
+  store.set('lastSearch', q); closeAll(); $('#hSearch').click(); toast(`بحث في الكلمات: ${q}`);
   return true;
 }
 const VOICE = { rec: null, always: false, busy: false };
@@ -1354,7 +1367,7 @@ function voiceStart(always) {
   };
   try { r.start(); } catch (_) {}
   $('#hMic').classList.add(always ? 'always' : 'on');
-  toast(always ? 'الاستماع الدائم: قل «مثاني» ثم السورة أو الصفحة أو الكلمات' : 'تكلّم: اسم السورة أو «صفحة ١٠٠» أو كلمات من القرآن');
+  toast(always ? 'الاستماع الدائم: قل «مثاني» ثم «سورة …» أو «ابحث …» أو «صفحة …»' : 'تكلّم: «سورة …» أو «ابحث …» أو «صفحة …» أو «الجزء …»');
 }
 function voiceStop() {
   const r = VOICE.rec; VOICE.rec = null; VOICE.always = false;
