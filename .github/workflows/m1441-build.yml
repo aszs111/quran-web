@@ -31,7 +31,7 @@ jobs:
           ls src/layout/fonts/QPC2 | head -3; ls src/layout/fonts/QPC2 | grep -i bsml || true
       - name: Measure line widths
         run: |
-          mkdir -p /tmp/mw && cd /tmp/mw && npm init -y >/dev/null && npm i playwright@1.56.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          mkdir -p /tmp/mw && cd /tmp/mw && npm init -y >/dev/null && npm i playwright >/dev/null && (npx playwright install --with-deps chromium || npx playwright install chromium) >/dev/null
           cd $GITHUB_WORKSPACE && cp scripts/measure_lines.mjs /tmp/mw/ && node /tmp/mw/measure_lines.mjs site scripts/line_widths.json
       - name: Build 1441 page images
         run: |
