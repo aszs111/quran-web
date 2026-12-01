@@ -16,7 +16,8 @@ jobs:
     needs: prep
     runs-on: ubuntu-latest
     strategy:
-      matrix: { k: [0,1,2,3,4,5,6,7,8,9,10,11] }
+      matrix:
+        k: [0,1,2,3,4,5,6,7,8,9,10,11]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -25,7 +26,9 @@ jobs:
           pip install -q catt-tashkeel onnxruntime
           SHARD=${{ matrix.k }}/12 python3 scripts/build_book.py shard jobs.json res_${{ matrix.k }}.json
       - uses: actions/upload-artifact@v4
-        with: { name: res-${{ matrix.k }}, path: res_${{ matrix.k }}.json }
+        with:
+          name: res-${{ matrix.k }}
+          path: res_${{ matrix.k }}.json
   merge:
     needs: shard
     runs-on: ubuntu-latest
