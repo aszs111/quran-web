@@ -73,7 +73,7 @@ async function boot() {
 }
 
 // ======================= المقاسات =======================
-// صور صفحات مصحف المدينة القديم (1405هـ) بلا إطار؛ الصفحتان 1 و2 تبقيان بالخط
+// صور صفحات مصحف المدينة النبوية (طبعة 1441هـ) بلا إطار وبخلفية بيج؛ الصفحتان 1 و2 تبقيان بالخط
 let SCAN = null;
 // أثناء مراجعة الحفظ تُرسم الصفحات بالخط، لأن الصورة لا يمكن إخفاء كلماتها
 const useScan = p => SCAN && store.get('scan', true) && !(typeof MEM !== 'undefined' && MEM.font) && SCAN.ratio[p];
@@ -1144,7 +1144,7 @@ const TIPS = [
   'في أسفل صفحة الورد عدّاد للأحرف التي قرأتها من بداية الورد، وكل عشرة آلاف حرف يظهر تاج الوقار ومعه «اللهم تقبّل».',
   'تبقى الشاشة مضاءة ما دمت تقرأ في المصحف.',
   'المطابقة: في التلاوة اختر القارئ والسرعة ثم اضغط «مطابقة»، فتُظلَّل كل كلمة وقت تلاوتها. وفي أسفل الصفحة أزرار: كلمة سابقة وآية سابقة وإيقاف وآية تالية وكلمة تالية، و✕ لإنهائها.',
-  'صفحات المصحف صور من مصحف المدينة القديم (١٤٠٥هـ) بلا إطار. ومن فهرس السور يمكنك التبديل بين «صور المصحف الأصلية» و«الخط».',
+  'صفحات المصحف صور من مصحف المدينة النبوية (طبعة ١٤٤١هـ) بلا إطار وبخلفية بيج فاتحة. ومن فهرس السور يمكنك التبديل بين «صور مصحف المدينة ١٤٤١» و«الخط».',
   'مقاس النظر: من فهرس السور اختر «👓 مقاس النظر» ورقم نظارتك (١ إلى ٣)، فيُعرض المصحف نصًّا بخط أكبر وأثقل يريح عينك.',
   'للخروج السريع من أي شاشة: اضغط ضغطة مطوّلة على رقم الصفحة في الأعلى ثم «خروج»، أو اسحب بإصبعين على الصفحة يمينًا أو يسارًا (إذا كان التطبيق مثبتًا على الشاشة الرئيسية).',
   'في كل نافذة علامة ✕ في أعلاها تغلقها وتعيدك إلى المصحف.',
@@ -1724,7 +1724,7 @@ $('#hSurah').onclick = () => {
   openSheet(`<div class="title">فهرس السور</div>
     ${bookmark ? `<button class="bmrow" id="goBm">◆ علامة الوقوف: ${ayahTitle(...bookmark)}</button>` : ''}
     <button class="bmrow" id="showTipsBtn" style="background:#FBF6EC;color:#7A2430">💡 عرض التلميحات</button>
-    ${SCAN ? `<button class="bmrow" id="scanBtn" style="background:#F4EFE3;color:#6B4E16">🖼 صفحات المصحف: ${store.get('scan', true) ? 'صور المصحف الأصلية' : 'الخط'}</button>` : ''}
+    ${SCAN ? `<button class="bmrow" id="scanBtn" style="background:#F4EFE3;color:#6B4E16">🖼 صفحات المصحف: ${store.get('scan', true) ? 'صور مصحف المدينة ١٤٤١' : 'الخط'}</button>` : ''}
     <button class="bmrow" id="memStatsBtn" style="background:#F4EFE3;color:#6B4E16">📈 مؤشر جودة الحفظ</button>
     <button class="bmrow" id="visionBtn" style="background:#EEF2F8;color:#2F4F7A">👓 مقاس النظر: ${visionLabel(store.get('vision', 0))}</button>
     ${canFull() && !isStandalone() ? `<button class="bmrow" id="fullBtn" style="background:#EAF3EF;color:var(--accent)">⛶ ${inFull() ? 'الخروج من ملء الشاشة' : 'ملء الشاشة دون شريط العنوان'}</button>` : ''}
@@ -1738,7 +1738,7 @@ $('#hSurah').onclick = () => {
   if ($('#scanBtn')) $('#scanBtn').onclick = () => {
     const on = !store.get('scan', true); store.set('scan', on); closeAll();
     const pos = currentPos(); layout(); goToPos(pos); onScroll();
-    toast(on ? 'تُعرض صور المصحف الأصلية' : 'تُعرض الصفحات بالخط');
+    toast(on ? 'تُعرض صور مصحف المدينة (طبعة ١٤٤١)' : 'تُعرض الصفحات بالخط');
   };
   if (bookmark) $('#goBm').onclick = () => { closeAll(); goToAyah(...bookmark, true); };
   sheet.querySelector('.list').onclick = e => { const b = e.target.closest('.item'); if (b) { closeAll(); goToAyah(+b.dataset.s, 1); } };

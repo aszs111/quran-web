@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """يجهّز بيانات التطبيق في app/src/main/assets من مصادرها:
-- تخطيط المصحف وخطوط مجمع الملك فهد QPC V1: github.com/zonetecde/mushaf-layout
+- تخطيط المصحف وخطوط مجمع الملك فهد QPC V2 (تقسيم أسطر طبعة ١٤٢١ وهو تقسيم طبعة ١٤٤١): github.com/zonetecde/mushaf-layout
 - تفسير السعدي: github.com/spa5k/tafsir_api
 - السراج في بيان غريب القرآن: quranpedia.net (scripts/siraj-quranpedia-2013.json.gz)
 الاستعمال: prepare_assets.py <مجلد mushaf-layout> <مجلد tafsir الخام> <مجلد assets>
 مجلد tafsir الخام يحوي saadi/{1..114}.json و gharib/{1..114}.json
 """
 import json, os, re, sys, glob
+
+# الطبعة: QPC2 = تقسيم أسطر مصحف المدينة ١٤٢١/١٤٤١ (كان QPC1 = طبعة ١٤٠٥)
+ED = os.environ.get('MUSHAF_EDITION', 'QPC2')
+GK = 'qpcV2' if ED == 'QPC2' else 'qpcV1'
 
 layout_dir, tafsir_dir, out = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(out, exist_ok=True)
@@ -16,7 +20,7 @@ pages = []
 words_by_ayah = {}   # (s,a) -> [(w, text)]
 surah_names = {}
 for p in range(1, 605):
-    d = json.load(open(os.path.join(layout_dir, 'mushaf', 'QPC1', 'page-%03d.json' % p), encoding='utf-8'))
+    d = json.load(open(os.path.join(layout_dir, 'mushaf', ED, 'page-%03d.json' % p), encoding='utf-8'))
     lines = []
     for ln in d['lines']:
         t = ln['type']
@@ -25,13 +29,13 @@ for p in range(1, 605):
             surah_names[s] = ln['text'].replace('سورة', '').strip()
             lines.append(['h', s])
         elif t == 'basmala':
-            lines.append(['b', ln['qpcV1']])
+            lines.append(['b', ln[GK]])
         else:
             ws = []
             for w in ln['words']:
                 s, a, wi = map(int, w['location'].split(':'))
                 text = re.sub(r'[\s٠-٩۰-۹]+$', '', w['word']).strip()
-                ws.append([s, a, wi, w['qpcV1'], text])
+                ws.append([s, a, wi, w[GK], text])
                 words_by_ayah.setdefault((s, a), []).append((wi, text))
             lines.append(['t', ws])
     pages.append(lines)
@@ -128,12 +132,13 @@ if '--no-fonts' not in sys.argv:
     from fontTools.ttLib import TTFont
     fdir = os.path.join(out, 'fonts')
     os.makedirs(fdir, exist_ok=True)
-    for path in sorted(glob.glob(os.path.join(layout_dir, 'fonts', 'QPC1', 'p*.woff2'))):
+    for path in sorted(glob.glob(os.path.join(layout_dir, 'fonts', ED, 'p*.woff2'))):
         f = TTFont(path); f.flavor = None
         for t in ['fpgm', 'prep', 'cvt ', 'hdmx', 'prop']:
             if t in f: del f[t]
         f.save(os.path.join(fdir, os.path.basename(path).replace('.woff2', '.ttf')))
     import shutil
-    shutil.copy(os.path.join(layout_dir, 'fonts', 'QPC1', 'QPC1BSML.ttf'), os.path.join(fdir, 'bsml.ttf'))
+    bs = sorted(glob.glob(os.path.join(layout_dir, 'fonts', ED, '*BSML*.ttf'))) or [os.path.join(layout_dir, 'fonts', 'QPC1', 'QPC1BSML.ttf')]
+    shutil.copy(bs[0], os.path.join(fdir, 'bsml.ttf'))
     shutil.copy(os.path.join(layout_dir, 'fonts', 'Surahs.ttf'), os.path.join(fdir, 'surahs.ttf'))
     print('fonts done')

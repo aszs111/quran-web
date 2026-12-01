@@ -16,8 +16,8 @@ cp scripts/line_widths.json site/data/
 python3 scripts/prepare_text.py src/hafsData_v18.json site/data
 cp -r static/. site/
 cp src/hafs.woff2 site/fonts/hafs.woff2
-cp src/layout/fonts/QPC1/p*.woff2 site/fonts/
-cp src/layout/fonts/QPC1/QPC1BSML.ttf site/fonts/bsml.ttf
+cp src/layout/fonts/QPC2/p*.woff2 site/fonts/
+cp "$(ls src/layout/fonts/QPC2/*BSML*.ttf 2>/dev/null | head -1 || echo src/layout/fonts/QPC1/QPC1BSML.ttf)" site/fonts/bsml.ttf
 # رقم إصدار لملفات الواجهة حتى لا يخلط المتصفح نسخة قديمة بجديدة
 V="${GITHUB_RUN_NUMBER:-dev}-$(date +%s)"
 sed -i "s/app\.css\"/app.css?v=$V\"/; s/app\.js\"/app.js?v=$V\"/" site/index.html
