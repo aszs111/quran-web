@@ -1,0 +1,44 @@
+name: Tilawa probe
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run engine on real recitation
+        run: |
+          mkdir t && cd t && npm init -y >/dev/null && npm i @tilawa/core@2.0.1 onnxruntime-node@1.22.0 >/dev/null
+          sudo apt-get install -y ffmpeg >/dev/null
+          for a in 006 007 008; do curl -sL -o 002$a.mp3 https://everyayah.com/data/Alafasy_128kbps/002$a.mp3; done
+          ffmpeg -v error -i "concat:002006.mp3|002007.mp3|002008.mp3" -ar 16000 -ac 1 full.wav
+          ffmpeg -v error -i "concat:002006.mp3|002008.mp3" -ar 16000 -ac 1 skip.wav
+          cat > run.mjs <<'JS'
+          import { createTilawa, readWav } from "@tilawa/core/node";
+          const tilawa = await createTilawa();
+          for (const f of ["full.wav", "skip.wav"]) {
+            const s = tilawa.startMemorization({ surah: 2, fromAyah: 6, toAyah: 8 }, { confirm: { after: "next-word" } });
+            const pos = []; const chk = [];
+            s.subscribe(e => {
+              if (e.type === "position" && e.observed?.[0]) pos.push(`${e.state}:${e.observed[0].word.ayah}:${e.observed[0].word.word}`);
+              if (e.type === "checker") chk.push(`${e.state}:${e.errorClass}:${e.location.ayah}:${e.location.word}`);
+            });
+            const { samples, sampleRate } = await readWav(f);
+            for (let i = 0; i < samples.length; i += 4800) s.pushAudio(samples.subarray(i, i + 4800), sampleRate);
+            await s.end();
+            const uniq = [...new Set(pos.map(p => p.split(":").slice(1).join(":")))];
+            console.log("==", f, "positions:", uniq.join(" "));
+            console.log("states:", [...new Set(pos.map(p => p.split(":")[0]))].join(","));
+            console.log("checker:", chk.join(" | "));
+            console.log("mistakes:", JSON.stringify(s.mistakes().map(m => [m.errorClass, m.location.ayah, m.location.word])));
+          }
+          await tilawa.dispose();
+          JS
+          node run.mjs 2>&1 | tee ../probe.txt
+      - name: Save
+        run: |
+          git config user.name probe; git config user.email probe@x
+          cp probe.txt /tmp/probe.txt; git checkout --orphan probe-out; git rm -rfq .; cp /tmp/probe.txt .; git add probe.txt; git commit -qm probe; git push -f origin probe-out
