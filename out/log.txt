@@ -1,0 +1,12 @@
+shamela 200
+files3 200
+api 200
+api2 200
+total 328
+drwxr-xr-x 2 runner runner   4096 Dec  1 18:20 .
+drwxr-xr-x 3 runner runner   4096 Dec  1 18:20 ..
+-rw-r--r-- 1 runner runner  22094 Dec  1 18:20 api.json
+-rw-r--r-- 1 runner runner    816 Dec  1 18:20 api2.json
+-rw-r--r-- 1 runner runner     40 Dec  1 18:20 log.txt
+-rw-r--r-- 1 runner runner  33603 Dec  1 18:20 sh8.html
+-rw-r--r-- 1 runner runner 256561 Dec  1 18:20 t3.json
