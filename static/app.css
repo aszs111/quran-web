@@ -2,7 +2,7 @@
 @font-face { font-family: bsml; src: url(fonts/bsml.ttf) format("truetype"); font-display: block; }
 
 :root {
-  --bg: #DCEAF6;          /* أزرق خفيف جدًّا */
+  --bg: #FBF7EC;          /* بيج فاتح جدًّا، مثل ورق مصحف المدينة ١٤٤١ */
   --ink: #000;
   --muted: #66727A;
   --accent: #1F5C4A;
