@@ -1,6 +1,7 @@
 // يحفظ ملفات المصحف في المتصفح ليعمل بلا إنترنت بعد أول فتح
 const VERSION = '__BUILD__';
-const SHELL = `shell-${VERSION}`, DATA = 'data-v1';
+// مخزن الخطوط والصور باسم الطبعة: تغيير الطبعة (١٤٠٥ ← ١٤٤١) يحذف خطوط الطبعة القديمة وصورها من الأجهزة
+const SHELL = `shell-${VERSION}`, DATA = 'data-1441';
 const SHELL_FILES = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'fonts/markazi.woff2', 'fonts/bsml.ttf', 'icons/crown.png',
   'data/mushaf.json', 'data/text.json', 'fonts/hafs.woff2', 'data/surahs.json', 'data/ayah_counts.json', 'data/line_widths.json', 'data/page_stroke.json'];
 
@@ -9,7 +10,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(k => k.startsWith('shell-') && k !== SHELL).map(k => caches.delete(k))
+    keys.filter(k => (k.startsWith('shell-') && k !== SHELL) || (k.startsWith('data-') && k !== DATA)).map(k => caches.delete(k))
   )).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
