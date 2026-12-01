@@ -20,4 +20,6 @@ for (const [s, a, name] of [[2, 40, 'p7'], [19, 1, 'p305'], [84, 25, 'p590'], [5
 await pg.evaluate("store.set('scan', false); location.reload()"); await pg.waitForTimeout(5000);
 await pg.evaluate("document.querySelector('#startWrap')?.remove(); goToAyah(2,40)"); await pg.waitForTimeout(2500);
 await pg.screenshot({ path: 'shots/p7-font.png' });
+await pg.evaluate("goToAyah(86,1)"); await pg.waitForTimeout(2500);
+await pg.screenshot({ path: 'shots/p591-font.png' });
 console.log('errors', JSON.stringify(errs)); await b.close(); process.exit(0);
