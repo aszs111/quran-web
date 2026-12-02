@@ -1,0 +1,14 @@
+name: Turath fetch
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir out
+          for id in 3580 9831; do curl -sfL -A "Mozilla/5.0" -o out/$id.json https://files.turath.io/books-v3/$id.json || echo fail $id; done
+          ls -la out
+          git init -q s && cd s && git remote add origin https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          cp -r ../out . && git add out && git -c user.name=f -c user.email=f@x commit -qm turath && git push -qf origin HEAD:probe-turath
