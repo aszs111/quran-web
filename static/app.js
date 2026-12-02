@@ -617,6 +617,7 @@ for (const host of [pagesEl, tpagesEl]) {
     const p = G.lastTapEl;
     const near = p && (Math.hypot(e.clientX - G.tx, e.clientY - G.ty) < 40 ||
       (isWord && (p === el || (p.dataset.a === el.dataset.a && p.dataset.w && el.dataset.w && Math.abs(p.dataset.w - el.dataset.w) <= 1))));
+    if (now - (G.dblAt || 0) < 800) { clearTimeout(G.tapTimer); G.lastTapEl = null; return; }   // فتحه كاشف اللمس للتو
     if (near && now - G.lastTapT < DBL_MS) {
       clearTimeout(G.tapTimer); G.lastTapEl = null; G.dblAt = now; onDoubleTap(p, e.clientX, e.clientY); return;
     }
@@ -624,6 +625,30 @@ for (const host of [pagesEl, tpagesEl]) {
     clearTimeout(G.tapTimer);
     G.tapTimer = setTimeout(onSingleTap, el ? DBL_MS : 0);
   });
+  // كاشف ثالث بأحداث اللمس الخام (touchstart/touchend) وموضع الإصبع، لا يعتمد على أحداث المؤشر ولا على العنصر الذي التقطها
+  const T = { x: 0, y: 0, t: 0, moved: false, n: 0, lastT: -1e9, lastX: 0, lastY: 0, lastEl: null };
+  host.addEventListener('touchstart', e => {
+    T.n = e.touches.length; if (T.n !== 1) return;
+    T.x = e.touches[0].clientX; T.y = e.touches[0].clientY; T.t = performance.now(); T.moved = false;
+  }, { passive: true });
+  host.addEventListener('touchmove', e => {
+    if (e.touches.length !== 1 || Math.hypot(e.touches[0].clientX - T.x, e.touches[0].clientY - T.y) > 18) T.moved = true;
+  }, { passive: true });
+  host.addEventListener('touchend', e => {
+    if (T.n !== 1 || e.touches.length || T.moved || MUT.on || !sheet.hidden) return;
+    const now = performance.now(); if (now - T.t > 500) return;
+    if (now - T.lastT < DBL_MS + 50 && Math.hypot(T.x - T.lastX, T.y - T.lastY) < 45 && T.lastEl) {
+      const el = T.lastEl; T.lastT = -1e9; T.lastEl = null;
+      if (now - (G.dblAt || 0) < 800) return;
+      clearTimeout(G.tapTimer); G.lastTapEl = null; G.dblAt = now;
+      if (auto.running) setRunning(false);
+      onDoubleTap(el, T.x, T.y);
+      return;
+    }
+    const hit = document.elementFromPoint(T.x, T.y), el = hit && hitEl(hit);
+    T.lastT = now; T.lastX = T.x; T.lastY = T.y;
+    T.lastEl = el && (el.classList.contains('w') || el.classList.contains('ta')) ? el : null;
+  }, { passive: true });
   // احتياط للمس بالإصبع: نعتمد أيضًا على النقر المزدوج كما يعرفه المتصفح نفسه (dblclick)، فهو مضبوط لأصابع كل جهاز
   host.addEventListener('dblclick', e => {
     const now = performance.now();
