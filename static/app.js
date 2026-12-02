@@ -50,6 +50,7 @@ async function boot() {
     getJSON('data/line_widths.json'), getJSON('data/page_stroke.json'),
   ]);
   D = { pages: m.pages, surahs, counts, widths, stroke, ayahPage: new Map(), surahPage: new Array(115).fill(0) };
+  setTimeout(loadTXA, 0);
   D.pages.forEach((lines, i) => lines.forEach(l => {
     if (l[0] === 'h' && !D.surahPage[l[1]]) D.surahPage[l[1]] = i + 1;
     if (l[0] === 't') l[1].forEach(w => { const k = w[0] + ':' + w[1]; if (!D.ayahPage.has(k)) D.ayahPage.set(k, i + 1); });
@@ -155,8 +156,9 @@ function pageHTML(p) {
       const sp = raw.lastIndexOf(' ');
       const g = sp < 0 ? raw : raw.slice(0, sp), mk = sp < 0 ? null : raw.slice(sp + 1);
       const cls = isBm(s, a) ? ' bm' : isSel(s, a) ? ' sel' : '';
-      h += `<span class="w${cls}" data-a="${s}:${a}" data-w="${wi}">${esc(g)}</span>`;
-      if (mk) h += `<span class="m${isBm(s, a) ? ' bm' : ''}" data-a="${s}:${a}">${esc(mk)}</span>`;
+      const mxw = sp < 0 && TXA.has(s + ':' + a) && wi === lastW().get(s + ':' + a) ? ' mx' : '';   // رقم آية نزل وحده في السطر
+      h += `<span class="w${cls}${mxw}" data-a="${s}:${a}" data-w="${wi}">${esc(g)}</span>`;
+      if (mk) h += `<span class="m${isBm(s, a) ? ' bm' : ''}${TXA.has(s + ':' + a) ? ' mx' : ''}" data-a="${s}:${a}">${esc(mk)}</span>`;
     }
     h += '</div>';
   }
@@ -271,7 +273,7 @@ async function buildText() {
       const cls = isBm(s, a) ? ' bm' : '';
       let wi = 0;   // كل كلمة في عنصر (لتظليلها في المطابقة)؛ علامات الوقف لا تُعدّ كلمات
       const words = body.split(' ').map(t => /[\u0621-\u064A\u0671]/.test(t) ? `<span class="tw" data-a="${s}:${a}" data-w="${++wi}">${esc(t)}</span>` : esc(t)).join(' ');
-      h += `<span class="ta${cls}" data-a="${s}:${a}">${words}\u00a0<span class="tm" data-a="${s}:${a}">${esc(num)}</span></span> `;
+      h += `<span class="ta${cls}" data-a="${s}:${a}">${words}\u00a0<span class="tm${TXA.has(s + ':' + a) ? ' mx' : ''}" data-a="${s}:${a}">${esc(num)}</span></span> `;
     }
     h += `</p><div class="pmark"><span>${p}</span></div></section>`;
   });
@@ -1093,6 +1095,22 @@ const tadabbur = () => json('data/tadabbur.json');
 // «تدبر خاص»: تدبرات صاحب التطبيق من تغريداته، كل تدبر عند صفحة آيته
 let TX_ = null;
 async function tadabburX() { return TX_ ||= json('data/tadabbur_x.json').catch(() => ({ items: [] })); }
+// الآيات التي لها «تدبر خاص» يُغمَّق رقمها قليلًا
+const TXA = new Set();
+let LW_ = null;   // آخر رقم كلمة لكل آية في التخطيط؛ إذا جاء وحده بلا مسافة فهو رقم الآية نزل إلى سطر جديد
+function lastW() {
+  if (LW_) return LW_; LW_ = new Map();
+  for (const pg of D.pages) for (const l of pg) if (l[0] === 't') for (const [s, a, wi] of l[1]) { const k = s + ':' + a; if (!(LW_.get(k) >= wi)) LW_.set(k, wi); }
+  return LW_;
+}
+function loadTXA() { tadabburX().then(X => {
+  X.items.forEach(([s, a]) => TXA.add(s + ':' + a));
+  document.querySelectorAll('.m, .tm').forEach(e => { if (TXA.has(e.dataset.a)) e.classList.add('mx'); });
+  const lw = lastW();
+  document.querySelectorAll('.page .w').forEach(e => {
+    const k = e.dataset.a; if (TXA.has(k) && +e.dataset.w === lw.get(k) && !/ /.test(e.textContent) && !e.parentElement.querySelector(`.m[data-a="${k}"]`)) e.classList.add('mx');
+  });
+}); }
 const tdQ = t => esc(t).replace(/﴿([^﴾]*)﴾/g, '<span class="tdq">﴿$1﴾</span>').replace(/\n/g, '<br>');
 async function showTadabbur(p) {
   if (!p) return;
@@ -1445,7 +1463,7 @@ const TIPS = [
   'بعد وضع علامة الوقوف يظهر فوق الآية زر «خروج» صغير لبضع ثوانٍ، اضغطه لتغلق التطبيق (إذا كان مثبتًا على الشاشة الرئيسية).',
   'تدبرات: اسحب إصبعك على الصفحة نحو اليمين لتظهر تدبرات الصفحة التي تقرؤها، أو اختر «تدبرات» من الضغطة المطوّلة على الآية. وتظهر لك بطاقة تدبرات عند كل فتح.',
   'مصحف المتشابهات: اضغط مطوّلًا على آية واختر «مصحف المتشابهات»، فتُلوَّن العبارات المكررة في القرآن، وخواتيم الآيات المتشابهة بلون آخر. انقر على عبارة ملوّنة لترى مواضعها وتذهب إليها، ثم زر «رجوع إلى المواضع» يعيدك إلى القائمة، وجرّب «فك التشابه» ففيه مقترح يبيّن ما يفرّق بين المواضع، ثم كلام أهل العلم في المتشابه: السخاوي والكرماني وابن جماعة والإسكافي وابن الزبير، وزر «مشاركة» يرسلها لغيرك. وزر ⚙ في شريطه يختار النطاق، أو خواتيم الآيات وحدها، و✕ يعيدك إلى المصحف.',
-  'تدبر خاص: في نافذة التدبرات قسم «تدبر خاص» فيه تدبرات صاحب التطبيق من تغريداته، كل تدبر عند صفحة آيته.',
+  'تدبر خاص: في نافذة التدبرات قسم «تدبر خاص» فيه تدبرات صاحب التطبيق من تغريداته، كل تدبر عند صفحة آيته. والآية التي لها تدبر خاص يكون رقمها أغمق قليلًا.',
   'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
   'من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» ليظهر المصحف بأيقونة مثل التطبيق، ويعمل بلا إنترنت فيما قرأته.',
 ];

@@ -396,3 +396,8 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 .tdx-ref { font-size: 16px; color: var(--muted); }
 .tdx-i p { margin: 2px 0; font-size: 20px; line-height: 1.7; }
 .tdq { font-family: hafs, serif; font-size: 1.05em; }
+
+/* رقم الآية التي لها «تدبر خاص»: أغمق قليلًا */
+.m.mx, .w.mx, .tm.mx { background: radial-gradient(circle closest-side at 45% 40%, rgba(120, 84, 20, .26) 88%, transparent 94%); mix-blend-mode: multiply; }
+.tm.mx { background: radial-gradient(circle closest-side, rgba(120, 84, 20, .22) 80%, transparent 86%); }
+.m.mx.bm { background: var(--bm); }
