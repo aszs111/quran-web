@@ -591,6 +591,7 @@ paintAuto();
 // ======================= اللمس: نقرة، نقرتان، ضغط مطوّل =======================
 const G = { timer: 0, x: 0, y: 0, el: null, long: false, lastTapT: 0, lastTapEl: null, tapTimer: 0, tx: 0, ty: 0 };
 const HIT = '.m, .tm, .w, .ta';
+const DBL_MS = 420;   // مهلة النقرة الثانية لمعنى الكلمة
 function hitEl(t) { return t.closest('.m, .tm') || t.closest('.w, .ta'); }
 for (const host of [pagesEl, tpagesEl]) {
   host.addEventListener('contextmenu', e => e.preventDefault());
@@ -612,12 +613,15 @@ for (const host of [pagesEl, tpagesEl]) {
     const now = performance.now();
     if (MUT.on) { const m = e.target.closest('.mu'); if (m) { clearTimeout(G.tapTimer); showMut(m); return; } }
     const isWord = el && (el.classList.contains('w') || el.classList.contains('ta'));
-    if (isWord && G.lastTapEl === el && now - G.lastTapT < 320) {
-      clearTimeout(G.tapTimer); G.lastTapEl = null; onDoubleTap(el, e.clientX, e.clientY); return;
+    // النقرة الثانية تُقبل على الكلمة نفسها أو المجاورة لها من الآية نفسها (الإصبع لا يصيب الموضع نفسه دائمًا)
+    const p = G.lastTapEl;
+    const near = p && isWord && (p === el || (p.dataset.a === el.dataset.a && p.dataset.w && el.dataset.w && Math.abs(p.dataset.w - el.dataset.w) <= 1));
+    if (near && now - G.lastTapT < DBL_MS) {
+      clearTimeout(G.tapTimer); G.lastTapEl = null; onDoubleTap(p, e.clientX, e.clientY); return;
     }
-    G.lastTapEl = el; G.lastTapT = now;
+    G.lastTapEl = isWord ? el : null; G.lastTapT = now;
     clearTimeout(G.tapTimer);
-    G.tapTimer = setTimeout(onSingleTap, el ? 300 : 0);
+    G.tapTimer = setTimeout(onSingleTap, el ? DBL_MS : 0);
   });
 }
 
