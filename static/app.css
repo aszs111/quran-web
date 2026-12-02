@@ -385,3 +385,5 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 #mutBack { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 70px);
   border: 0; border-radius: 999px; background: #24453c; color: #fff; font-size: 19px; padding: 8px 18px; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
 #mutBack[hidden] { display: none; }
+.mkar summary { font-size: 18px; color: var(--accent); cursor: pointer; padding: 4px 0; }
+.mkar summary small { color: var(--muted); }
