@@ -382,3 +382,6 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 .mshare { border: 1px solid var(--accent); color: var(--accent); background: none; border-radius: 999px; font-size: 16px; padding: 0 10px; margin-inline-start: 8px; vertical-align: middle; }
 .mkar { margin-top: 10px; background: rgba(var(--mu-mid),.06); border-radius: 10px; padding: 4px 10px; margin-bottom: 8px; }
 .mkar p { font-size: 19px; line-height: 1.8; margin: 4px 0; }
+#mutBack { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 70px);
+  border: 0; border-radius: 999px; background: #24453c; color: #fff; font-size: 19px; padding: 8px 18px; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+#mutBack[hidden] { display: none; }

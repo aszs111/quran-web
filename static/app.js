@@ -1167,7 +1167,8 @@ async function mutEnter(r) {
   mutRepaint();
   toast('انقر على أي عبارة ملوّنة لترى مواضعها');
 }
-function mutExit() { MUT.on = false; document.body.classList.remove('mut'); $('#mutBar').hidden = true; mutClear(); }
+$('#mutBack').onclick = () => { if (MUT.back) showMutAt(...MUT.back); };
+function mutExit() { $('#mutBack').hidden = true; MUT.on = false; document.body.classList.remove('mut'); $('#mutBar').hidden = true; mutClear(); }
 function mutBarText() {
   $('#mutScope').textContent = (MUT.scope === 'surah' ? 'سورة ' + D.surahs[MUT.surah - 1] : 'المصحف كله') +
     (MUT.pos === 'all' ? '' : ' · ' + MUT_POS[MUT.pos]);
@@ -1232,8 +1233,10 @@ async function mutShare(ph) {
   try { if (navigator.share) { await navigator.share({ title: 'المتشابهات', text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); toast('نُسخ النص، فألصقه حيث شئت'); } catch (_) { toast('تعذّرت المشاركة'); }
 }
-function showMut(el, pick, tab) {
-  const [s, a] = ref(el), i = +el.dataset.mi, sp = MUT.data.sp[s + ':' + a][i];
+function showMut(el, pick, tab) { const [s, a] = ref(el); showMutAt(s, a, +el.dataset.mi, pick, tab); }
+function showMutAt(s, a, i, pick, tab) {
+  $('#mutBack').hidden = true;
+  const sp = MUT.data.sp[s + ':' + a][i];
   const pi = pick ?? sp[2], ph = MUT.data.ph[pi], sim = MUT.data.sim[s + ':' + a] || [];
   tab ||= 'exact';
   const groups = [[sp[2], 'العبارة كاملة'], ...sp[3].map(x => [x[2], ''])];
@@ -1256,13 +1259,15 @@ function showMut(el, pick, tab) {
       <button data-tab="hint" class="${tab === 'hint' ? 'on' : ''}">فك التشابه</button></div>
     <div class="mlist">${tab === 'exact' ? occ : tab === 'sim' ? simH + '<div class="note">الآيات المشابهة من قاعدة بيانات المتشابهات المفتوحة المبنية على عمل القارئ إدريس العاصم رحمه الله.</div>' : mutHint(ph)}</div>`);
   $('#mutShare').onclick = () => mutShare(ph);
-  sheet.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => showMut(el, +b.dataset.ph, tab));
-  sheet.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showMut(el, pi, b.dataset.tab));
+  sheet.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => showMutAt(s, a, i, +b.dataset.ph, tab));
+  sheet.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showMutAt(s, a, i, pi, b.dataset.tab));
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     const [gs, ga] = b.dataset.go.split(':').map(Number);
     closeAll(); closeStartCards?.();
     if (MUT.scope === 'surah' && gs !== MUT.surah) { MUT.surah = gs; mutBarText(); mutRepaint(); }
     goToAyah(gs, ga, true);
+    // زر يعيد إلى قائمة المواضع نفسها
+    MUT.back = [s, a, i, pi, tab]; $('#mutBack').hidden = false;
     setTimeout(() => forAyah(gs, ga, e => { e.classList.add('mflash'); setTimeout(() => e.classList.remove('mflash'), 2200); }), 450);
   });
 }
@@ -1426,7 +1431,7 @@ const TIPS = [
   'في كل نافذة علامة ✕ في أعلاها تغلقها وتعيدك إلى المصحف.',
   'بعد وضع علامة الوقوف يظهر فوق الآية زر «خروج» صغير لبضع ثوانٍ، اضغطه لتغلق التطبيق (إذا كان مثبتًا على الشاشة الرئيسية).',
   'تدبرات: اسحب إصبعك على الصفحة نحو اليمين لتظهر تدبرات الصفحة التي تقرؤها، أو اختر «تدبرات» من الضغطة المطوّلة على الآية. وتظهر لك بطاقة تدبرات عند كل فتح.',
-  'مصحف المتشابهات: اضغط مطوّلًا على آية واختر «مصحف المتشابهات»، فتُلوَّن العبارات المكررة في القرآن، وخواتيم الآيات المتشابهة بلون آخر. انقر على عبارة ملوّنة لترى مواضعها وتذهب إليها، وجرّب «فك التشابه» ففيه كلام الكرماني ومقترح يبيّن ما يفرّق بين المواضع، وزر «مشاركة» يرسلها لغيرك. وزر ⚙ في شريطه يختار النطاق، أو خواتيم الآيات وحدها، و✕ يعيدك إلى المصحف.',
+  'مصحف المتشابهات: اضغط مطوّلًا على آية واختر «مصحف المتشابهات»، فتُلوَّن العبارات المكررة في القرآن، وخواتيم الآيات المتشابهة بلون آخر. انقر على عبارة ملوّنة لترى مواضعها وتذهب إليها، ثم زر «رجوع إلى المواضع» يعيدك إلى القائمة، وجرّب «فك التشابه» ففيه كلام الكرماني ومقترح يبيّن ما يفرّق بين المواضع، وزر «مشاركة» يرسلها لغيرك. وزر ⚙ في شريطه يختار النطاق، أو خواتيم الآيات وحدها، و✕ يعيدك إلى المصحف.',
   'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
   'من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» ليظهر المصحف بأيقونة مثل التطبيق، ويعمل بلا إنترنت فيما قرأته.',
 ];
