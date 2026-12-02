@@ -618,11 +618,21 @@ for (const host of [pagesEl, tpagesEl]) {
     const near = p && (Math.hypot(e.clientX - G.tx, e.clientY - G.ty) < 40 ||
       (isWord && (p === el || (p.dataset.a === el.dataset.a && p.dataset.w && el.dataset.w && Math.abs(p.dataset.w - el.dataset.w) <= 1))));
     if (near && now - G.lastTapT < DBL_MS) {
-      clearTimeout(G.tapTimer); G.lastTapEl = null; onDoubleTap(p, e.clientX, e.clientY); return;
+      clearTimeout(G.tapTimer); G.lastTapEl = null; G.dblAt = now; onDoubleTap(p, e.clientX, e.clientY); return;
     }
     G.lastTapEl = isWord ? el : null; G.lastTapT = now; G.tx = e.clientX; G.ty = e.clientY;
     clearTimeout(G.tapTimer);
     G.tapTimer = setTimeout(onSingleTap, el ? DBL_MS : 0);
+  });
+  // احتياط للمس بالإصبع: نعتمد أيضًا على النقر المزدوج كما يعرفه المتصفح نفسه (dblclick)، فهو مضبوط لأصابع كل جهاز
+  host.addEventListener('dblclick', e => {
+    const now = performance.now();
+    if (now - (G.dblAt || 0) < 800 || !sheet.hidden || MUT.on) return;
+    const el = hitEl(e.target);
+    if (!el || !(el.classList.contains('w') || el.classList.contains('ta'))) return;
+    clearTimeout(G.tapTimer); G.lastTapEl = null; G.dblAt = now;
+    if (auto.running) setRunning(false);   // إن كانت النقرة الأولى قد شغّلت التمرير
+    onDoubleTap(el, e.clientX, e.clientY);
   });
 }
 

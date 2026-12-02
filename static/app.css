@@ -403,3 +403,6 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 .m.mx, .w.mx, .tm.mx { background: radial-gradient(circle closest-side at 45% 40%, rgba(120, 84, 20, .26) 88%, transparent 94%); mix-blend-mode: multiply; }
 .tm.mx { background: radial-gradient(circle closest-side, rgba(120, 84, 20, .22) 80%, transparent 86%); }
 .m.mx.bm { background: var(--bm); }
+
+/* سفاري لا يرسل النقر المزدوج (dblclick) إلا على عنصر «قابل للنقر» */
+@media (hover: none) { .page .w, .page .ta { cursor: pointer; } }
