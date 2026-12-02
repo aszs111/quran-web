@@ -121,7 +121,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #bmCard .tb { width: 100%; }
 .td-feat { font-size: 22px; line-height: 1.5; color: #3E2A1E; margin: 4px 0 6px; }
 .td-more { font-size: 17px; color: #9A7A3E; }
-.td-list p { margin: 0 0 12px; } .td-src { font-size: 16px; color: #8A8A8A; margin: 4px 0 8px; }
+.td-list { flex: none; overflow: visible; } .td-list p { margin: 0 0 12px; } .td-src { font-size: 16px; color: #8A8A8A; margin: 4px 0 8px; }
 #wCard { padding-bottom: 6px; } #wCard .wchart { margin: 0; }
 /* تاج إتمام الورد اليومي */
 #crown { padding: 18px 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,250,232,.95), rgba(255,250,232,.75) 70%, transparent); position: fixed; z-index: 40; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
@@ -387,10 +387,12 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 #mutBack[hidden] { display: none; }
 .mkar summary { font-size: 18px; color: var(--accent); cursor: pointer; padding: 4px 0; }
 .mkar summary small { color: var(--muted); }
-.tdx { margin-top: 12px; border-top: 2px solid rgba(var(--mu-mid),.35); padding-top: 6px; }
-.tdx-h { font-size: 22px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.tdm-h { font-size: 18px; font-weight: 700; color: var(--accent); margin: 2px 0 6px; }
+.tdx { margin-top: 14px; border-top: 3px double #D9B76A; padding-top: 8px; }
+.tdx-h { font-size: 22px; font-weight: 700; color: #9A6A0C; }
+.tdx-note { font-size: 16px; color: #9A7A3E; margin-bottom: 6px; }
 .tdx-h small { color: var(--muted); font-weight: 400; }
-.tdx-i { background: rgba(var(--mu-mid),.06); border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
+.tdx-i { background: #FBF3E0; border-right: 4px solid #D9B76A; border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
 .tdx-ref { font-size: 16px; color: var(--muted); }
 .tdx-i p { margin: 2px 0; font-size: 20px; line-height: 1.7; }
 .tdq { font-family: hafs, serif; font-size: 1.05em; }

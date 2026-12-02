@@ -1102,9 +1102,11 @@ async function showTadabbur(p) {
   sheet.style.height = '';
   openSheet(`<div class="small">تدبرات الصفحة</div>
     <div class="title">صفحة ${p} – سورة ${sName}</div><div class="hr"></div>
+    ${pg.r.length ? `<div class="tdm-h">من «المختصر في تفسير القرآن الكريم»</div>
     <div class="body td-list">${pg.r.map(t => `<p>${esc(t)}</p>`).join('')}</div>
-    <div class="td-src">المصدر: ${esc(T.src)}</div>
-    ${mine.length ? `<div class="tdx"><div class="tdx-h">تدبر خاص <small>(${AR(mine.length)})</small></div>${mine.map(([s, a, d, t]) =>
+    <div class="td-src">المصدر: ${esc(T.src)}</div>` : ''}
+    ${mine.length ? `<div class="tdx"><div class="tdx-h">تدبر خاص <small>(${AR(mine.length)})</small></div>
+      <div class="tdx-note">تأملات خاصة، وليست من «المختصر في تفسير القرآن الكريم».</div>${mine.map(([s, a, d, t]) =>
       `<div class="tdx-i"><div class="tdx-ref">سورة ${D.surahs[s - 1]}، الآية ${AR(a)}${d ? ` <span class="tdx-y">(${AR(d.slice(0, 4))})</span>` : ''}</div><p>${tdQ(t)}</p></div>`).join('')}
 </div>` : ''}
     <div class="row"><button class="tbtn" id="tdPrev" ${p > 1 ? '' : 'disabled'}>الصفحة السابقة</button>
