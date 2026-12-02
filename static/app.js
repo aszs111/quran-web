@@ -1198,7 +1198,7 @@ function mutAyahHTML(s, a, i, j, cut) {
 }
 // فك التشابه: الكلمة قبل العبارة وكلمتان بعدها في كل موضع، ويُبرز ما ينفرد به الموضع
 const mnorm = w => w.replace(/[^ء-يٱ]/g, '').replace(/[ً-ٟ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
-function mutHint(ph) {
+function mutHint(ph, pi) {
   const n = ph[1], rows = ph[2].map(([s, a, w]) => {
     const ws = MUT.words.get(s + ':' + a) || [];
     return { s, a, before: ws[w - 2] || '', after: ws.slice(w - 1 + n, w + 1 + n) };
@@ -1215,7 +1215,7 @@ function mutHint(ph) {
       <div class="mhsay">في ${D.surahs[r.s - 1]}: ${say}</div></div>`;
   }).join('');
   // من كتب أهل العلم في المتشابه: مسائلهم في هذه المواضع، كل كتاب في قسم يُفتح ويُطوى
-  const K = MUT.books, kid = [...new Set(K ? ph[2].flatMap(([s, a]) => K.ay[s + ':' + a] || []) : [])];
+  const K = MUT.books, kid = (K && K.pk[pi]) || [];   // المسائل التي تتكلم عن هذه العبارة نفسها
   const kar = kid.length ? `<div class="mlabel" style="margin-top:10px">من كتب أهل العلم في المتشابه</div>` + K.b.map(([name, author], bi) => {
     const es = kid.filter(i => K.e[i][0] === bi); if (!es.length) return '';
     return `<details class="mkar"><summary>«${esc(name)}» – ${esc(author)} <small>(${AR(es.length)})</small></summary>${
@@ -1260,7 +1260,7 @@ function showMutAt(s, a, i, pick, tab) {
     <div class="mtabs"><button data-tab="exact" class="${tab === 'exact' ? 'on' : ''}">المطابق ${AR(ph[2].length)}</button>
       <button data-tab="sim" class="${tab === 'sim' ? 'on' : ''}" ${sim.length ? '' : 'disabled'}>آيات مشابهة ${AR(sim.length)}</button>
       <button data-tab="hint" class="${tab === 'hint' ? 'on' : ''}">فك التشابه</button></div>
-    <div class="mlist">${tab === 'exact' ? occ : tab === 'sim' ? simH + '<div class="note">الآيات المشابهة من قاعدة بيانات المتشابهات المفتوحة المبنية على عمل القارئ إدريس العاصم رحمه الله.</div>' : mutHint(ph)}</div>`);
+    <div class="mlist">${tab === 'exact' ? occ : tab === 'sim' ? simH + '<div class="note">الآيات المشابهة من قاعدة بيانات المتشابهات المفتوحة المبنية على عمل القارئ إدريس العاصم رحمه الله.</div>' : mutHint(ph, pi)}</div>`);
   $('#mutShare').onclick = () => mutShare(ph);
   sheet.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => showMutAt(s, a, i, +b.dataset.ph, tab));
   sheet.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showMutAt(s, a, i, pi, b.dataset.tab));

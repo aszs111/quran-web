@@ -156,3 +156,33 @@ for bi, (bid, name, author, pat) in enumerate(BOOKS):
 
 print('total', len(ent), 'ayahs', len(ay))
 json.dump({'b': books, 'e': ent, 'ay': ay}, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
+
+# ---- ربط كل عبارة من mut.json بالمسائل التي تتكلم عنها هي (لا عن آياتها عمومًا) ----
+# تُقبل المسألة إذا: ربطت بأحد مواضع العبارة، واشتملت على ثلاث كلمات متتالية منها (مقارنةً بهيكل الحروف
+# لتجاوز فرق الرسم)، وقارنت بين موضعين فأكثر: رُبطت بسورتين من سور المواضع، أو سمّت سورة موضع آخر.
+MUT = json.load(open(os.path.join(os.path.dirname(OUT), 'mut.json')))
+def sk(w):
+    w = re.sub(r'[ً-ٰٟۖ-ۭـ]', '', w); w = re.sub('[أإآٱ]', 'ا', w)
+    w = w.replace('ة', 'ه').replace('ى', 'ي'); w = re.sub(r'[^ء-ي]', '', w)
+    return re.sub('[اويءئؤ]', '', w)
+# تُطلب العبارة في صدر المسألة (أول ٤٠٠ حرف)، حيث يذكر المؤلف الآيات التي يقارن بينها
+ES = [' ' + ' '.join(filter(None, (sk(x) for x in re.sub(r'[^ء-ْٰٱ ]', ' ', e[1][:400]).split()))) + ' ' for e in ent]
+snk = lambda s: re.sub(r'^ل', '', sk(SN[s - 1].replace('آل ', '')))
+pk = {}
+for pi, ph in enumerate(MUT['ph']):
+    words = [w for w in (sk(w) for w in ph[0].split()) if w]; n = min(3, len(words))
+    wins = {' ' + ' '.join(words[i:i + n]) + ' ' for i in range(len(words) - n + 1)}
+    occ = {(s, a) for s, a, w in ph[2]}; surs = {s for s, a in occ}
+    kid = {}
+    for s, a in occ:
+        for i in ay.get(f'{s}:{a}', []): kid.setdefault(i, set()).add(s)
+    keep = []
+    for i, ls in kid.items():
+        if not any(x in ES[i] for x in wins): continue
+        if len(surs) == 1 or len(ls) > 1 or any(snk(s) and ' ' + snk(s) in ES[i] for s in surs - ls): keep.append(i)
+    if keep: pk[pi] = sorted(keep)
+print('phrases with books', len(pk), 'refs', sum(map(len, pk.values())))
+# نحتفظ فقط بالمسائل المستعملة
+used = sorted({i for v in pk.values() for i in v}); remap = {o: k for k, o in enumerate(used)}
+json.dump({'b': books, 'e': [ent[i] for i in used], 'pk': {str(p): [remap[i] for i in v] for p, v in pk.items()}},
+          open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
