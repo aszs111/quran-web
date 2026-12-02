@@ -1090,15 +1090,23 @@ document.addEventListener('pointerdown', e => {
 
 // ---------- تدبرات الصفحة (من فوائد «المختصر في تفسير القرآن الكريم») ----------
 const tadabbur = () => json('data/tadabbur.json');
+// «تدبر خاص»: تدبرات صاحب التطبيق من تغريداته، كل تدبر عند صفحة آيته
+let TX_ = null;
+async function tadabburX() { return TX_ ||= json('data/tadabbur_x.json').catch(() => ({ items: [] })); }
+const tdQ = t => esc(t).replace(/﴿([^﴾]*)﴾/g, '<span class="tdq">﴿$1﴾</span>').replace(/\n/g, '<br>');
 async function showTadabbur(p) {
   if (!p) return;
   const T = await tadabbur(), pg = T.pages[p - 1];
+  const X = await tadabburX(), mine = X.items.filter(([s, a]) => D.ayahPage.get(s + ':' + a) === p);
   const tl = D.pages[p - 1].find(l => l[0] === 't'), sName = D.surahs[(tl ? tl[1][0][0] : 1) - 1];
   sheet.style.height = '';
   openSheet(`<div class="small">تدبرات الصفحة</div>
     <div class="title">صفحة ${p} – سورة ${sName}</div><div class="hr"></div>
     <div class="body td-list">${pg.r.map(t => `<p>${esc(t)}</p>`).join('')}</div>
     <div class="td-src">المصدر: ${esc(T.src)}</div>
+    ${mine.length ? `<div class="tdx"><div class="tdx-h">تدبر خاص <small>(${AR(mine.length)})</small></div>${mine.map(([s, a, d, t]) =>
+      `<div class="tdx-i"><div class="tdx-ref">سورة ${D.surahs[s - 1]}، الآية ${AR(a)}${d ? ` <span class="tdx-y">(${AR(d.slice(0, 4))})</span>` : ''}</div><p>${tdQ(t)}</p></div>`).join('')}
+      <div class="td-src">من تغريدات عادل بن صالح السليم</div></div>` : ''}
     <div class="row"><button class="tbtn" id="tdPrev" ${p > 1 ? '' : 'disabled'}>الصفحة السابقة</button>
       <button class="tbtn" id="tdGo">اذهب إلى الصفحة</button>
       <button class="tbtn" id="tdNext" ${p < 604 ? '' : 'disabled'}>الصفحة التالية</button></div>`);
@@ -1435,6 +1443,7 @@ const TIPS = [
   'بعد وضع علامة الوقوف يظهر فوق الآية زر «خروج» صغير لبضع ثوانٍ، اضغطه لتغلق التطبيق (إذا كان مثبتًا على الشاشة الرئيسية).',
   'تدبرات: اسحب إصبعك على الصفحة نحو اليمين لتظهر تدبرات الصفحة التي تقرؤها، أو اختر «تدبرات» من الضغطة المطوّلة على الآية. وتظهر لك بطاقة تدبرات عند كل فتح.',
   'مصحف المتشابهات: اضغط مطوّلًا على آية واختر «مصحف المتشابهات»، فتُلوَّن العبارات المكررة في القرآن، وخواتيم الآيات المتشابهة بلون آخر. انقر على عبارة ملوّنة لترى مواضعها وتذهب إليها، ثم زر «رجوع إلى المواضع» يعيدك إلى القائمة، وجرّب «فك التشابه» ففيه مقترح يبيّن ما يفرّق بين المواضع، ثم كلام أهل العلم في المتشابه: السخاوي والكرماني وابن جماعة والإسكافي وابن الزبير، وزر «مشاركة» يرسلها لغيرك. وزر ⚙ في شريطه يختار النطاق، أو خواتيم الآيات وحدها، و✕ يعيدك إلى المصحف.',
+  'تدبر خاص: في نافذة التدبرات قسم «تدبر خاص» فيه تدبرات صاحب التطبيق من تغريداته، كل تدبر عند صفحة آيته.',
   'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
   'من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» ليظهر المصحف بأيقونة مثل التطبيق، ويعمل بلا إنترنت فيما قرأته.',
 ];

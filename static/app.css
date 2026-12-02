@@ -387,3 +387,10 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 #mutBack[hidden] { display: none; }
 .mkar summary { font-size: 18px; color: var(--accent); cursor: pointer; padding: 4px 0; }
 .mkar summary small { color: var(--muted); }
+.tdx { margin-top: 12px; border-top: 2px solid rgba(var(--mu-mid),.35); padding-top: 6px; }
+.tdx-h { font-size: 22px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.tdx-h small { color: var(--muted); font-weight: 400; }
+.tdx-i { background: rgba(var(--mu-mid),.06); border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
+.tdx-ref { font-size: 16px; color: var(--muted); }
+.tdx-i p { margin: 2px 0; font-size: 20px; line-height: 1.7; }
+.tdq { font-family: hafs, serif; font-size: 1.05em; }
