@@ -328,3 +328,57 @@ body.memming #scroller, body.memming #tscroller { padding-bottom: 170px; }
 #bkText .bh { text-align: center; font-weight: 700; color: var(--accent); font-size: 1.12em; margin: .7em 0 .3em; line-height: 1.8; }
 #bkText .bmeta { text-align: center; color: var(--muted); font-size: .8em; line-height: 1.6; margin-bottom: 1em; }
 #auto { z-index: 7; }
+
+/* ---------- مصحف المتشابهات: خط تظليل تحت نصف الكلمة، ولونه بحسب موضع العبارة من الآية ---------- */
+:root { --mu-start: 224,150,30; --mu-mid: 38,150,140; --mu-end: 140,100,205; }
+.mu { cursor: pointer; border-radius: 0; }
+.mu-start { background: linear-gradient(transparent 58%, rgba(var(--mu-start),.38) 58%, rgba(var(--mu-start),.38) 92%, transparent 92%); }
+.mu-mid   { background: linear-gradient(transparent 58%, rgba(var(--mu-mid),.34) 58%, rgba(var(--mu-mid),.34) 92%, transparent 92%); }
+.mu-end   { background: linear-gradient(transparent 58%, rgba(var(--mu-end),.34) 58%, rgba(var(--mu-end),.34) 92%, transparent 92%); }
+.mu-a { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
+.mu-z { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+.mflash { animation: mflash .55s ease-in-out 4; }
+@keyframes mflash { 50% { background-color: rgba(var(--mu-start),.45); } }
+#mutBar { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 58px);
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; border-radius: 999px; background: #24453c; color: #fff;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 18px; white-space: nowrap; max-width: calc(100vw - 20px); }
+#mutBar[hidden] { display: none; }
+#mutBar .mtitle { font-weight: 700; }
+#mutBar #mutScope { opacity: .8; font-size: 16px; overflow: hidden; text-overflow: ellipsis; }
+#mutBar .mdots { display: flex; gap: 3px; }
+#mutBar .mdots i, .mlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(--mu-mid)); } i.mu-end { background: rgb(var(--mu-end)); }
+#mutBar button { border: 0; background: rgba(255,255,255,.14); color: #fff; width: 32px; height: 32px; border-radius: 50%; font-size: 17px; line-height: 32px; padding: 0; }
+#mutBar .xclose { position: static; float: none; margin: 0; }
+.mphrase { font-family: hafs, serif; font-size: 28px; line-height: 1.9; text-align: center; color: var(--ink); margin: 4px 0 0;
+  padding: 6px 10px; border-inline-start: 4px solid rgb(var(--mu-mid)); background: rgba(var(--mu-mid),.07); border-radius: 10px; }
+.mcount { text-align: center; color: var(--muted); font-size: 18px; margin: 4px 0 8px; }
+.mlabel { font-size: 17px; color: var(--muted); margin: 8px 0 4px; }
+.mchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mchip { border: 1px solid rgba(0,0,0,.12); background: transparent; border-radius: 10px; padding: 3px 10px; font-family: hafs, Markazi, serif; font-size: 19px; color: var(--ink); }
+.mchip small { font-family: Markazi; color: var(--muted); }
+.mchip.on { background: #24453c; color: #fff; border-color: #24453c; } .mchip.on small { color: #cfe3dc; }
+.mtabs { display: flex; gap: 4px; margin: 10px 0 6px; border-bottom: 1px solid rgba(0,0,0,.08); }
+.mtabs button { flex: 1; border: 0; background: none; font-size: 18px; padding: 6px 2px; color: var(--muted); border-bottom: 3px solid transparent; }
+.mtabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+.mtabs button:disabled { opacity: .35; }
+.mocc { padding: 8px 2px 6px; border-bottom: 1px dashed rgba(0,0,0,.1); }
+.mocc.cur { background: rgba(var(--mu-start),.08); border-radius: 8px; padding-inline: 8px; }
+.mhead { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.msur { font-weight: 700; color: var(--accent); } .mano { color: var(--muted); }
+.mcur { margin-inline-start: auto; font-size: 15px; background: rgb(var(--mu-start)); color: #fff; border-radius: 6px; padding: 0 7px; }
+.mtxt { font-family: hafs, serif; font-size: 22px; line-height: 2; margin: 2px 0; }
+.mtxt b, .mhint .mhph { font-weight: normal; background: linear-gradient(transparent 58%, rgba(var(--mu-mid),.34) 58%); }
+.mnum { font-size: .85em; color: var(--muted); }
+.mgo { border: 0; background: none; color: var(--accent); font-size: 18px; padding: 2px 0; font-weight: 700; }
+.mhrow { padding: 8px 0; border-bottom: 1px dashed rgba(0,0,0,.1); }
+.mhsur { font-size: 17px; font-weight: 700; color: var(--accent); }
+.mhtxt { font-family: hafs, serif; font-size: 21px; line-height: 2; }
+.muniq { font-weight: normal; color: #b4381f; text-decoration: underline 2px; text-underline-offset: 6px; }
+.mnone { color: var(--muted); font-family: Markazi; font-size: 16px; }
+.mhsay { font-size: 18px; color: var(--ink); }
+.mlegend { display: flex; gap: 14px; font-size: 18px; } .mlegend span { display: flex; align-items: center; gap: 5px; }
+.mq { font-family: hafs, serif; font-size: 1.05em; }
+.mshare { border: 1px solid var(--accent); color: var(--accent); background: none; border-radius: 999px; font-size: 16px; padding: 0 10px; margin-inline-start: 8px; vertical-align: middle; }
+.mkar { margin-top: 10px; background: rgba(var(--mu-mid),.06); border-radius: 10px; padding: 4px 10px; margin-bottom: 8px; }
+.mkar p { font-size: 19px; line-height: 1.8; margin: 4px 0; }

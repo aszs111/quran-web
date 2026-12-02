@@ -185,6 +185,7 @@ function renderPage(p) {
   pagesEl.appendChild(el);
   rendered.set(p, el);
   if (MEM.on || MEM.marks.size) memPaint(el);
+  if (MUT.on) mutPaint(el);
   loadPageFont(p).then(() => { el.style.visibility = ''; });
 }
 
@@ -277,6 +278,7 @@ async function buildText() {
   tpagesEl.innerHTML = h.replace(/<p class="tx"><\/p>/g, '');
   tsize(TX.size);
   TX.built = true;
+  if (MUT.on) mutPaint(tpagesEl);
 }
 function textAyahAtCenter() {
   const r = tscroller.getBoundingClientRect();
@@ -606,6 +608,7 @@ for (const host of [pagesEl, tpagesEl]) {
     if (G.long || G.moved || pinch.active) { G.moved = false; return; }
     const el = hitEl(e.target);
     const now = performance.now();
+    if (MUT.on) { const m = e.target.closest('.mu'); if (m) { clearTimeout(G.tapTimer); showMut(m); return; } }
     const isWord = el && (el.classList.contains('w') || el.classList.contains('ta'));
     if (isWord && G.lastTapEl === el && now - G.lastTapT < 320) {
       clearTimeout(G.tapTimer); G.lastTapEl = null; onDoubleTap(el, e.clientX, e.clientY); return;
@@ -725,6 +728,7 @@ $('#menu').addEventListener('click', e => {
   if (b.dataset.act === 'copy') showCopy(...selected);
   if (b.dataset.act === 'wird') { setSelected(null); showWird(); }
   if (b.dataset.act === 'memo') showMemStart(...selected);
+  if (b.dataset.act === 'mut') { const r = selected; closeAll(); mutEnter(r); }
   if (b.dataset.act === 'tadabbur') { const p = D.ayahPage.get(selected.join(':')); setSelected(null); showTadabbur(p); }
 });
 const ayahTitle = (s, a) => `سورة ${D.surahs[s - 1]} – الآية ${AR(a)}`;
@@ -1115,6 +1119,156 @@ function onSwipe(el, fn) {
 }
 [scroller, tscroller].forEach(el => onSwipe(el, dx => dx < 0 ? openBook() : showTadabbur(currentLayoutPage())));
 
+// ======================= مصحف المتشابهات =======================
+// تُلوَّن العبارات المكررة (ثلاث كلمات فأكثر) بلون واحد، وخواتيم الآيات (متشابه الفواصل) بلون آخر.
+// النقر على عبارة ملوّنة يفتح مواضعها، مع «اقتراح فك التشابه».
+const MUT = { on: false, data: null, words: null, scope: store.get('mutScope', 'all'), pos: store.get('mutPos', 'all') === 'end' ? 'end' : 'all', surah: 0 };
+const MUT_POS = { end: 'خواتيم الآيات' };
+const mrat = n => n === 2 ? 'مرتين' : n <= 10 ? `${AR(n)} مرات` : `${AR(n)} مرة`;
+function mutKind(sp, n) { return sp[1] === n ? 'end' : 'mid'; }
+async function mutLoad() {
+  MUT.data ||= await json('data/mut.json');
+  MUT.karmani ||= await json('data/karmani.json').catch(() => null);
+  if (!MUT.words) {
+    MUT.words = new Map();
+    for (const pg of await json('data/text.json')) for (const [s, a, , t] of pg) {
+      const k = t.lastIndexOf(' '), body = k > 0 ? t.slice(0, k) : t;
+      MUT.words.set(s + ':' + a, body.split(' ').filter(w => /[ء-يٱ]/.test(w)));
+    }
+  }
+}
+function mutVisible(s, sp, n) {
+  if (MUT.scope === 'surah' && s !== MUT.surah) return false;
+  return MUT.pos !== 'end' || mutKind(sp, n) === 'end';
+}
+function mutPaint(root) {
+  if (!MUT.data) return;
+  root.querySelectorAll('.w, .tw').forEach(el => {
+    const k = el.dataset.a, w = +el.dataset.w, spans = MUT.data.sp[k];
+    el.classList.remove('mu', 'mu-end', 'mu-mid', 'mu-a', 'mu-z');
+    if (!spans) return;
+    const n = MUT.words.get(k)?.length || 0, s = +k.split(':')[0];
+    const i = spans.findIndex(sp => w >= sp[0] && w <= sp[1]);
+    if (i < 0 || !mutVisible(s, spans[i], n)) return;
+    const sp = spans[i];
+    el.classList.add('mu', 'mu-' + mutKind(sp, n));
+    if (w === sp[0]) el.classList.add('mu-a'); if (w === sp[1]) el.classList.add('mu-z');
+    el.dataset.mi = i;
+  });
+}
+function mutClear() { document.querySelectorAll('.mu').forEach(el => el.classList.remove('mu', 'mu-end', 'mu-mid', 'mu-a', 'mu-z')); }
+function mutRepaint() { mutClear(); for (const el of rendered.values()) mutPaint(el); if (TX.built) mutPaint(tpagesEl); }
+async function mutEnter(r) {
+  if (MEM.on) return;
+  try { await mutLoad(); } catch (_) { toast('تعذّر تحميل بيانات المتشابهات'); return; }
+  setRunning(false);
+  MUT.on = true; MUT.surah = r ? r[0] : 1;
+  document.body.classList.add('mut'); $('#mutBar').hidden = false; mutBarText();
+  mutRepaint();
+  toast('انقر على أي عبارة ملوّنة لترى مواضعها');
+}
+function mutExit() { MUT.on = false; document.body.classList.remove('mut'); $('#mutBar').hidden = true; mutClear(); }
+function mutBarText() {
+  $('#mutScope').textContent = (MUT.scope === 'surah' ? 'سورة ' + D.surahs[MUT.surah - 1] : 'المصحف كله') +
+    (MUT.pos === 'all' ? '' : ' · ' + MUT_POS[MUT.pos]);
+}
+function showMutSettings() {
+  const opt = (name, v, t) => `<button class="mchip${MUT[name] === v ? ' on' : ''}" data-${name}="${v}">${t}</button>`;
+  openSheet(`<div class="title">إعدادات مصحف المتشابهات</div><div class="hr"></div>
+    <div class="mlabel">النطاق</div><div class="mchips">${opt('scope', 'all', 'المصحف كله')}${opt('scope', 'surah', 'سورة ' + D.surahs[MUT.surah - 1])}</div>
+    <div class="mlabel">ما يُلوَّن</div><div class="mchips">${opt('pos', 'all', 'كل المتشابهات')}${opt('pos', 'end', 'خواتيم الآيات فقط')}</div>
+    <div class="mlabel">الألوان</div>
+    <div class="mlegend"><span><i class="mu-mid"></i>عبارة متشابهة</span><span><i class="mu-end"></i>خاتمة آية متشابهة</span></div>
+    <div class="note">العبارة الملوّنة ثلاث كلمات فأكثر تكررت بلفظها في موضع آخر من المصحف.</div>`);
+  sheet.querySelectorAll('[data-scope],[data-pos]').forEach(b => b.onclick = () => {
+    if (b.dataset.scope) { MUT.scope = b.dataset.scope; store.set('mutScope', MUT.scope); }
+    if (b.dataset.pos) { MUT.pos = b.dataset.pos; store.set('mutPos', MUT.pos); }
+    mutBarText(); mutRepaint(); showMutSettings();
+  });
+}
+// نص الآية مع إبراز كلمات العبارة [i..j]
+function mutAyahHTML(s, a, i, j, cut) {
+  const ws = MUT.words.get(s + ':' + a) || [];
+  let from = 0, to = ws.length;
+  if (cut && ws.length > 14) { from = Math.max(0, i - 5); to = Math.min(ws.length, j + 5); }
+  return (from > 0 ? '… ' : '') + ws.slice(from, to).map((w, k) => {
+    const n = from + k + 1; return n >= i && n <= j ? `<b>${esc(w)}</b>` : esc(w);
+  }).join(' ') + (to < ws.length ? ' …' : ` <span class="mnum">﴿${AR(a)}﴾</span>`);
+}
+// فك التشابه: الكلمة قبل العبارة وكلمتان بعدها في كل موضع، ويُبرز ما ينفرد به الموضع
+const mnorm = w => w.replace(/[^ء-يٱ]/g, '').replace(/[ً-ٟ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+function mutHint(ph) {
+  const n = ph[1], rows = ph[2].map(([s, a, w]) => {
+    const ws = MUT.words.get(s + ':' + a) || [];
+    return { s, a, before: ws[w - 2] || '', after: ws.slice(w - 1 + n, w + 1 + n) };
+  });
+  const cnt = f => { const m = new Map(); rows.forEach(r => { const k = f(r); m.set(k, (m.get(k) || 0) + 1); }); return m; };
+  const cb = cnt(r => mnorm(r.before)), ca = cnt(r => mnorm(r.after[0] || ''));
+  const mark = (w, c) => !w ? '<span class="mnone">— لا شيء —</span>' : c === 1 ? `<b class="muniq">${esc(w)}</b>` : esc(w);
+  const lines = rows.map(r => {
+    const ub = cb.get(mnorm(r.before)) === 1, ua = ca.get(mnorm(r.after[0] || '')) === 1;
+    const q = t => `«<span class="mq">${esc(t)}</span>»`;
+    const say = ua ? `بعدها ${q(r.after.join(' '))}` : ub ? `قبلها ${q(r.before)}` : (r.after.length ? `بعدها ${q(r.after.join(' '))}` : 'وهي آخر الآية');
+    return `<div class="mhrow"><div class="mhsur">${D.surahs[r.s - 1]} ${AR(r.a)}</div>
+      <div class="mhtxt">${mark(r.before, cb.get(mnorm(r.before)))} <span class="mhph">${esc(ph[0])}</span> ${r.after.length ? mark(r.after[0], ca.get(mnorm(r.after[0]))) + (r.after[1] ? ' ' + esc(r.after[1]) : '') : '<span class="mnone">(آخر الآية)</span>'}</div>
+      <div class="mhsay">في ${D.surahs[r.s - 1]}: ${say}</div></div>`;
+  }).join('');
+  // من كتب أهل العلم في المتشابه: مسائل الكرماني في هذه المواضع
+  const K = MUT.karmani, kid = [...new Set(K ? ph[2].flatMap(([s, a]) => K.ay[s + ':' + a] || []) : [])];
+  const kar = kid.length ? `<div class="mkar"><div class="mlabel">من «البرهان في توجيه متشابه القرآن» للكرماني تاج القراء</div>${
+    kid.map(i => `<p>${esc(K.e[i]).replace(/﴿(.*?)﴾/g, '<span class="mq">﴿$1﴾</span>')}</p>`).join('')}</div>` : '';
+  return `<div class="mhint"><div class="mlabel">مقترح فك التشابه</div>${lines}<div class="note">ترتيب المواضع على ترتيب المصحف، والكلمة المبرزة هي ما ينفرد به الموضع عن غيره. هذا المقترح محسوب آليًّا من النص.</div>${kar}</div>`;
+}
+// نص للمشاركة: العبارة ومواضعها وما يفرّق بينها
+function mutShareText(ph) {
+  const n = ph[1], rows = ph[2].map(([s, a, w]) => {
+    const ws = MUT.words.get(s + ':' + a) || [];
+    return `• ${D.surahs[s - 1]} ${AR(a)}: ${ws[w - 2] ? ws[w - 2] + ' ' : ''}[${ph[0]}]${ws[w - 1 + n] ? ' ' + ws.slice(w - 1 + n, w + 1 + n).join(' ') + ' …' : ' (آخر الآية)'}`;
+  });
+  return `من المتشابهات في القرآن الكريم:\n﴿${ph[0]}﴾\nتتكرر ${mrat(ph[2].length)}:\n${rows.join('\n')}\n\nفك التشابه: انتبه إلى الكلمة التي قبل العبارة والتي بعدها في كل موضع.\n\nمن تطبيق «مثاني»: ${location.origin + location.pathname}`;
+}
+async function mutShare(ph) {
+  const text = mutShareText(ph);
+  try { if (navigator.share) { await navigator.share({ title: 'المتشابهات', text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('نُسخ النص، فألصقه حيث شئت'); } catch (_) { toast('تعذّرت المشاركة'); }
+}
+function showMut(el, pick, tab) {
+  const [s, a] = ref(el), i = +el.dataset.mi, sp = MUT.data.sp[s + ':' + a][i];
+  const pi = pick ?? sp[2], ph = MUT.data.ph[pi], sim = MUT.data.sim[s + ':' + a] || [];
+  tab ||= 'exact';
+  const groups = [[sp[2], 'العبارة كاملة'], ...sp[3].map(x => [x[2], ''])];
+  const occ = ph[2].map(([os, oa, ow]) => {
+    const cur = os === s && oa === a;
+    return `<div class="mocc${cur ? ' cur' : ''}"><div class="mhead"><span class="msur">سورة ${D.surahs[os - 1]}</span><span class="mano">الآية ${AR(oa)}</span>${cur ? '<span class="mcur">الموضع الحالي</span>' : ''}</div>
+      <div class="mtxt">${mutAyahHTML(os, oa, ow, ow + ph[1] - 1, true)}</div>
+      ${cur ? '' : `<button class="mgo" data-go="${os}:${oa}">اذهب إليها ←</button>`}</div>`;
+  }).join('');
+  const simH = sim.map(([os, oa]) => `<div class="mocc"><div class="mhead"><span class="msur">سورة ${D.surahs[os - 1]}</span><span class="mano">الآية ${AR(oa)}</span></div>
+      <div class="mtxt">${mutAyahHTML(os, oa, 0, -1, false)}</div><button class="mgo" data-go="${os}:${oa}">اذهب إليها ←</button></div>`).join('');
+  sheet.style.height = '';
+  openSheet(`<div class="small">مصحف المتشابهات</div>
+    <div class="mphrase">${esc(ph[0])}</div>
+    <div class="mcount">تتكرر في المصحف كله ${mrat(ph[2].length)} <button class="mshare" id="mutShare">مشاركة ↗</button></div>
+    ${groups.length > 1 ? `<div class="mlabel">عبارات داخلها أكثر تكرارًا</div><div class="mchips">${groups.map(([g, t]) =>
+      `<button class="mchip${g === pi ? ' on' : ''}" data-ph="${g}">${esc(t || MUT.data.ph[g][0])} <small>${AR(MUT.data.ph[g][2].length)}</small></button>`).join('')}</div>` : ''}
+    <div class="mtabs"><button data-tab="exact" class="${tab === 'exact' ? 'on' : ''}">المطابق ${AR(ph[2].length)}</button>
+      <button data-tab="sim" class="${tab === 'sim' ? 'on' : ''}" ${sim.length ? '' : 'disabled'}>آيات مشابهة ${AR(sim.length)}</button>
+      <button data-tab="hint" class="${tab === 'hint' ? 'on' : ''}">فك التشابه</button></div>
+    <div class="mlist">${tab === 'exact' ? occ : tab === 'sim' ? simH + '<div class="note">الآيات المشابهة من قاعدة بيانات المتشابهات المفتوحة المبنية على عمل القارئ إدريس العاصم رحمه الله.</div>' : mutHint(ph)}</div>`);
+  $('#mutShare').onclick = () => mutShare(ph);
+  sheet.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => showMut(el, +b.dataset.ph, tab));
+  sheet.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showMut(el, pi, b.dataset.tab));
+  sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    const [gs, ga] = b.dataset.go.split(':').map(Number);
+    closeAll(); closeStartCards?.();
+    if (MUT.scope === 'surah' && gs !== MUT.surah) { MUT.surah = gs; mutBarText(); mutRepaint(); }
+    goToAyah(gs, ga, true);
+    setTimeout(() => forAyah(gs, ga, e => { e.classList.add('mflash'); setTimeout(() => e.classList.remove('mflash'), 2200); }), 450);
+  });
+}
+$('#mutX').onclick = mutExit;
+$('#mutSet').onclick = showMutSettings;
+
 // ======================= كتاب «التبيان في آداب حملة القرآن» للنووي =======================
 // نص متصل مشكول، مضبوط السطور بالكشيدة (التطويل) لا بتوسيع المسافات.
 const BOOK = { open: false, data: null, width: 0, fs: 0 };
@@ -1272,6 +1426,7 @@ const TIPS = [
   'في كل نافذة علامة ✕ في أعلاها تغلقها وتعيدك إلى المصحف.',
   'بعد وضع علامة الوقوف يظهر فوق الآية زر «خروج» صغير لبضع ثوانٍ، اضغطه لتغلق التطبيق (إذا كان مثبتًا على الشاشة الرئيسية).',
   'تدبرات: اسحب إصبعك على الصفحة نحو اليمين لتظهر تدبرات الصفحة التي تقرؤها، أو اختر «تدبرات» من الضغطة المطوّلة على الآية. وتظهر لك بطاقة تدبرات عند كل فتح.',
+  'مصحف المتشابهات: اضغط مطوّلًا على آية واختر «مصحف المتشابهات»، فتُلوَّن العبارات المكررة في القرآن، وخواتيم الآيات المتشابهة بلون آخر. انقر على عبارة ملوّنة لترى مواضعها وتذهب إليها، وجرّب «فك التشابه» ففيه كلام الكرماني ومقترح يبيّن ما يفرّق بين المواضع، وزر «مشاركة» يرسلها لغيرك. وزر ⚙ في شريطه يختار النطاق، أو خواتيم الآيات وحدها، و✕ يعيدك إلى المصحف.',
   'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
   'من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» ليظهر المصحف بأيقونة مثل التطبيق، ويعمل بلا إنترنت فيما قرأته.',
 ];
