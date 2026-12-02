@@ -24,6 +24,8 @@ button { font-family: inherit; color: inherit; background: none; border: 0; padd
 .hcell { font-size: 21px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hcell.start { text-align: right; } .hcell.end { text-align: left; }
 
+/* manipulation: يمنع تكبير المتصفح بالنقر المزدوج (سفاري يتجاهل user-scalable=no)، وإلا ألغى المتصفح النقرة الثانية فلا يظهر معنى الكلمة */
+#scroller { touch-action: manipulation; }
 #scroller, #tscroller {
   position: fixed; inset: calc(env(safe-area-inset-top) + 40px) 0 0 0;
   overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;

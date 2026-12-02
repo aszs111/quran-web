@@ -591,7 +591,7 @@ paintAuto();
 // ======================= اللمس: نقرة، نقرتان، ضغط مطوّل =======================
 const G = { timer: 0, x: 0, y: 0, el: null, long: false, lastTapT: 0, lastTapEl: null, tapTimer: 0, tx: 0, ty: 0 };
 const HIT = '.m, .tm, .w, .ta';
-const DBL_MS = 420;   // مهلة النقرة الثانية لمعنى الكلمة
+const DBL_MS = 450;   // مهلة النقرة الثانية لمعنى الكلمة
 function hitEl(t) { return t.closest('.m, .tm') || t.closest('.w, .ta'); }
 for (const host of [pagesEl, tpagesEl]) {
   host.addEventListener('contextmenu', e => e.preventDefault());
@@ -603,7 +603,7 @@ for (const host of [pagesEl, tpagesEl]) {
     if (G.el) G.timer = setTimeout(() => { G.long = true; onLongPress(G.el); }, 480);
   });
   host.addEventListener('pointermove', e => {
-    if (Math.hypot(e.clientX - G.x, e.clientY - G.y) > 10) { clearTimeout(G.timer); G.el = null; G.moved = true; }
+    if (Math.hypot(e.clientX - G.x, e.clientY - G.y) > 16) { clearTimeout(G.timer); G.el = null; G.moved = true; }
   });
   host.addEventListener('pointercancel', () => { clearTimeout(G.timer); G.el = null; G.moved = true; });
   host.addEventListener('pointerup', e => {
@@ -615,11 +615,12 @@ for (const host of [pagesEl, tpagesEl]) {
     const isWord = el && (el.classList.contains('w') || el.classList.contains('ta'));
     // النقرة الثانية تُقبل على الكلمة نفسها أو المجاورة لها من الآية نفسها (الإصبع لا يصيب الموضع نفسه دائمًا)
     const p = G.lastTapEl;
-    const near = p && isWord && (p === el || (p.dataset.a === el.dataset.a && p.dataset.w && el.dataset.w && Math.abs(p.dataset.w - el.dataset.w) <= 1));
+    const near = p && (Math.hypot(e.clientX - G.tx, e.clientY - G.ty) < 40 ||
+      (isWord && (p === el || (p.dataset.a === el.dataset.a && p.dataset.w && el.dataset.w && Math.abs(p.dataset.w - el.dataset.w) <= 1))));
     if (near && now - G.lastTapT < DBL_MS) {
       clearTimeout(G.tapTimer); G.lastTapEl = null; onDoubleTap(p, e.clientX, e.clientY); return;
     }
-    G.lastTapEl = isWord ? el : null; G.lastTapT = now;
+    G.lastTapEl = isWord ? el : null; G.lastTapT = now; G.tx = e.clientX; G.ty = e.clientY;
     clearTimeout(G.tapTimer);
     G.tapTimer = setTimeout(onSingleTap, el ? DBL_MS : 0);
   });
