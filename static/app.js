@@ -593,6 +593,17 @@ const G = { timer: 0, x: 0, y: 0, el: null, long: false, lastTapT: 0, lastTapEl:
 const HIT = '.m, .tm, .w, .ta';
 const DBL_MS = 450;   // مهلة النقرة الثانية لمعنى الكلمة
 function hitEl(t) { return t.closest('.m, .tm') || t.closest('.w, .ta'); }
+// أقرب كلمة إلى موضع النقر إن لم يقع الإصبع على كلمة بعينها (طبقة الكلمات فوق الصور لا تطابقها تمامًا)
+function nearWord(x, y, max = 28) {
+  const pg = document.elementFromPoint(x, y)?.closest('.page'); if (!pg) return null;
+  let best = null, bd = max;
+  for (const w of pg.querySelectorAll('.w, .tw')) {
+    const r = w.getBoundingClientRect(); if (r.bottom < y - max || r.top > y + max) continue;
+    const d = Math.max(r.left - x, 0, x - r.right) + Math.max(r.top - y, 0, y - r.bottom);
+    if (d < bd) { bd = d; best = w; }
+  }
+  return best && (best.classList.contains('tw') ? best.closest('.ta') : best);
+}
 for (const host of [pagesEl, tpagesEl]) {
   host.addEventListener('contextmenu', e => e.preventDefault());
   host.addEventListener('pointerdown', e => {
@@ -609,7 +620,7 @@ for (const host of [pagesEl, tpagesEl]) {
   host.addEventListener('pointerup', e => {
     clearTimeout(G.timer);
     if (G.long || G.moved || pinch.active) { G.moved = false; return; }
-    const el = hitEl(e.target);
+    const el = hitEl(e.target) || nearWord(e.clientX, e.clientY);
     const now = performance.now();
     if (MUT.on) { const m = e.target.closest('.mu'); if (m) { clearTimeout(G.tapTimer); showMut(m); return; } }
     const isWord = el && (el.classList.contains('w') || el.classList.contains('ta'));
@@ -645,7 +656,7 @@ for (const host of [pagesEl, tpagesEl]) {
       onDoubleTap(el, T.x, T.y);
       return;
     }
-    const hit = document.elementFromPoint(T.x, T.y), el = hit && hitEl(hit);
+    const hit = document.elementFromPoint(T.x, T.y), el = (hit && hitEl(hit)) || nearWord(T.x, T.y);
     T.lastT = now; T.lastX = T.x; T.lastY = T.y;
     T.lastEl = el && (el.classList.contains('w') || el.classList.contains('ta')) ? el : null;
   }, { passive: true });
@@ -682,7 +693,17 @@ function onLongPress(el) {
 function onDoubleTap(el, x, y) {
   const [s, a] = ref(el);
   if (el.classList.contains('w')) return showWord(s, a, +el.dataset.w, el.textContent);
-  // وضع النص: نبحث عن الكلمة التي يقع موضع النقر داخل مستطيلها
+  // وضع النص: الكلمات عناصر .tw داخل الآية؛ نأخذ أقربها إلى موضع النقر
+  const tws = el.querySelectorAll('.tw');
+  if (tws.length) {
+    let best = null, bd = 1e9;
+    for (const t of tws) for (const r of t.getClientRects()) {
+      const d = Math.max(r.left - x, 0, x - r.right) + Math.max(r.top - y, 0, y - r.bottom);
+      if (d < bd) { bd = d; best = t; }
+    }
+    if (best && bd < 40) showWordText(s, a, +best.dataset.w, best.textContent);
+    return;
+  }
   const tn = el.firstChild; if (!tn || tn.nodeType !== 3) return;
   const t = tn.textContent, rg = document.createRange();
   let word = '', wi = 0, n = 0;
@@ -748,12 +769,13 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = fals
 
 // ======================= النوافذ =======================
 const sheet = $('#sheet');
+let sheetOpenedAt = 0;   // النقرة التي فتحت النافذة يتبعها حدث click يقع على الستار؛ لا نغلق به
 function openSheet(html, center = false) {
   $('#menu').hidden = true;
   sheet.className = center ? 'center' : '';
   // علامة ✕ في كل نافذة للعودة إلى المصحف
   sheet.innerHTML = (center ? '' : '<div class="grip"></div>') + '<button class="xclose" aria-label="إغلاق">✕</button>' + html;
-  sheet.hidden = false; $('#veil').hidden = false;
+  sheet.hidden = false; $('#veil').hidden = false; sheetOpenedAt = performance.now();
 }
 function closeAll() {
   tafAuto.stop();
@@ -761,7 +783,7 @@ function closeAll() {
   $('#menu').hidden = true; sheet.hidden = true; $('#veil').hidden = true;
   stopAudio(); setSelected(null);
 }
-$('#veil').addEventListener('click', closeAll);
+$('#veil').addEventListener('click', () => { if (performance.now() - sheetOpenedAt > 500) closeAll(); });
 sheet.addEventListener('click', e => { if (e.target.closest('.xclose')) { e.stopPropagation(); closeAll(); } }, true);
 $('#menu').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !selected) return;
