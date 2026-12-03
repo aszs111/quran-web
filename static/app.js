@@ -2205,12 +2205,18 @@ const ABOUT = [
   [
    "مصحف المدينة النبوية وخطوطه من مجمع الملك فهد لطباعة المصحف الشريف. تفسير السعدي. «السراج في بيان غريب القرآن» للخضيري. «المختصر في تفسير القرآن الكريم» لمركز تفسير. «التبيان» للنووي. كتب المتشابه المذكورة أعلاه. والتلاوات من موقع everyayah.com، وتوقيت كلماتها من مشروع quran-align."
   ]
+ ],
+ [
+  "للمراسلة والاقتراحات",
+  [
+   "muslm111@gmail.com"
+  ]
  ]
 ];
 function showAbout() {
   sheet.style.height = '85vh';
   openSheet(`<div class="title">تعريف بمثاني</div><div class="hr"></div>
-    <div class="about">${ABOUT.map(([t, ps]) => `<h3>${esc(t)}</h3>${ps.map(p => `<p>${esc(p)}</p>`).join('')}`).join('')}</div>`);
+    <div class="about">${ABOUT.map(([t, ps]) => `<h3>${esc(t)}</h3>${ps.map(p => /^\S+@\S+$/.test(p) ? `<p><a href="mailto:${p}" dir="ltr">${p}</a></p>` : `<p>${esc(p)}</p>`).join('')}`).join('')}</div>`);
 }
 
 // ---------- الفهارس ----------
