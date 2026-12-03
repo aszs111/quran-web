@@ -406,3 +406,8 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 
 /* سفاري لا يرسل النقر المزدوج (dblclick) إلا على عنصر «قابل للنقر» */
 @media (hover: none) { .page .w, .page .ta { cursor: pointer; } }
+
+/* تعريف بمثاني */
+.about { overflow-y: auto; flex: 1; padding-bottom: 20px; }
+.about h3 { font-size: 22px; color: var(--accent); margin: 14px 0 4px; }
+.about p { font-size: 20px; line-height: 1.7; margin: 0 0 8px; }
