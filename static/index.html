@@ -23,7 +23,7 @@
 <body>
 <header id="top">
   <button id="hSurah" class="hcell start"></button>
-  <button id="hPage" class="hcell mid"></button>
+  <span class="hmid"><button id="hPage" class="hcell mid"></button><button id="hLight" class="hlight" aria-label="إضاءة الصفحة"><svg viewBox="0 0 24 24"><path class="glass" d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.6V17h6v-1.1c0-.6.3-1.2.8-1.6A6.5 6.5 0 0 0 12 2.5z"/><path class="base" d="M9 18h6v1.4a1.6 1.6 0 0 1-1.6 1.6h-2.8A1.6 1.6 0 0 1 9 19.4z"/></svg></button></span>
   <button id="hJuz" class="hcell end"></button>
   <button id="hMode" class="hmode" aria-label="وضع النص">نص</button>
   <button id="hMic" class="hsearch" aria-label="الأوامر الصوتية" hidden><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></button>
@@ -31,6 +31,7 @@
   <button id="hSearch" class="hsearch" aria-label="بحث"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></button>
 </header>
 
+<div id="lightBar" hidden><button class="lx" aria-label="إغلاق">✕</button><span class="lic">☀</span><input type="range" id="lightIn" min="30" max="100" step="5" value="100"><span id="lightVal"></span></div>
 <main id="scroller"><div id="pages"></div></main>
 <main id="tscroller" hidden><div id="tpages"></div></main>
 <div id="loading2" hidden>جارٍ تجهيز النص…</div>

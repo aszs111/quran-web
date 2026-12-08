@@ -425,3 +425,17 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 #instNow { width: 100%; margin-bottom: 8px; }
 .inst-row { display: flex; gap: 8px; } .inst-row .tb { flex: 1; }
 .inst-steps { list-style: arabic-indic; }
+
+/* إضاءة الصفحة: لمبة صفراء بجانب رقم الصفحة، وشريط عرضي تحت الشريط العلوي */
+.hmid { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
+.hlight { width: 26px; height: 30px; display: grid; place-items: center; padding: 0; }
+.hlight svg { width: 20px; height: 20px; }
+.hlight .glass { fill: #F5C518; stroke: #B8900A; stroke-width: .8; }
+.hlight .base { fill: #8a7a55; }
+#lightBar { position: fixed; z-index: 6; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 42px); display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; background: var(--bg); border-bottom: 1px solid rgba(102,114,122,.18); box-shadow: 0 4px 10px rgba(0,0,0,.06); }
+#lightBar[hidden] { display: none; }
+#lightBar input { flex: 1; accent-color: #D9A400; }
+#lightBar .lic { color: #D9A400; font-size: 20px; }
+#lightBar #lightVal { min-width: 3.2em; text-align: center; color: var(--muted); font-weight: 600; }
+#lightBar .lx { font-size: 18px; color: var(--muted); width: 30px; }
