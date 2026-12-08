@@ -675,6 +675,7 @@ for (const host of [pagesEl, tpagesEl]) {
 // النقر على الصفحة يشغّل التمرير التلقائي ويوقفه؛ تبقى الأزرار ظاهرة قليلًا بعد الإيقاف لضبط السرعة
 let hideTimer = 0;
 function onSingleTap() {
+  if (!$('#lightBar').hidden) { lightHide(); return; }
   if (selected) { setSelected(null); closeAll(); return; }
   clearTimeout(hideTimer);
   auto.shown = true;
@@ -2294,9 +2295,15 @@ function applyLight(v) {
   $('#lightVal').textContent = AR(v) + '٪';
 }
 applyLight(store.get('light', 100)); $('#lightIn').value = store.get('light', 100);
-$('#hLight').onclick = ev => { ev.stopPropagation(); $('#lightBar').hidden = !$('#lightBar').hidden; };
-$('#lightIn').oninput = ev => { const v = +ev.target.value; applyLight(v); store.set('light', v); };
-$('#lightBar .lx').onclick = () => { $('#lightBar').hidden = true; };
+// يختفي الشريط بعد ٣ ثوانٍ من آخر تعديل، أو بالنقر على الصفحة، أو بـ ✕
+let lightT = 0;
+const lightHide = () => { clearTimeout(lightT); $('#lightBar').hidden = true; };
+const lightLater = () => { clearTimeout(lightT); lightT = setTimeout(lightHide, 3000); };
+$('#hLight').onclick = ev => { ev.stopPropagation(); if ($('#lightBar').hidden) { $('#lightBar').hidden = false; lightLater(); } else lightHide(); };
+$('#lightIn').oninput = ev => { const v = +ev.target.value; applyLight(v); store.set('light', v); lightLater(); };
+$('#lightIn').addEventListener('pointerdown', () => clearTimeout(lightT));
+$('#lightIn').addEventListener('pointerup', lightLater);
+$('#lightBar .lx').onclick = lightHide;
 document.addEventListener('click', e => { if (e.target.closest('#instBtn')) { closeAll(); showInstall(true); } });
 
 // ---------- الفهارس ----------
