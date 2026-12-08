@@ -686,6 +686,7 @@ function onLongPress(el) {
   if (navigator.vibrate) navigator.vibrate(15);
   const [s, a] = ref(el);
   if (el.classList.contains('m') || el.classList.contains('tm')) return toggleBookmark(s, a, el);
+  if (auto.running) setRunning(false);   // الضغط المطوّل لفتح القائمة يوقف التمرير التلقائي فلا تبتعد الآية
   setSelected([s, a]);
   $('#menuTitle').textContent = `${D.surahs[s - 1]} – الآية ${AR(a)}`;
   $('#menu').hidden = false; $('#veil').hidden = false;
@@ -2178,7 +2179,7 @@ const ABOUT = [
  [
   "طريقة العمل: اللمسات والإيماءات",
   [
-   "نقرة على الصفحة: تشغّل التمرير التلقائي أو توقفه، وزرّا + و − يضبطان سرعته.",
+   "نقرة على الصفحة: تشغّل التمرير التلقائي أو توقفه، وزرّا + و − يضبطان سرعته. والضغط المطوّل على آية لفتح قائمتها يوقفه أيضًا.",
    "نقرتان متتاليتان على كلمة: معناها من «السراج في بيان غريب القرآن» للخضيري.",
    "ضغط مطوّل على آية: قائمة الآية.",
    "ضغط مطوّل على رقم الآية: يجعلها علامة وقوف، ويظهر فوقها زر «خروج» خمس ثوانٍ.",
