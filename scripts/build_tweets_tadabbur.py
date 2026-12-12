@@ -66,6 +66,10 @@ for x in tw:
     if len(re.findall(r'[\u0621-\u064A]',rest))<15: continue   # آية بلا تدبر
     seen.add(key); out.append([s,a,x['d'],body])
 out.sort(key=lambda r:(r[0],r[1]))
+# حذف المكرر والمتشابه ٩٠٪ فأكثر داخل الآية الواحدة (scripts/tdx_dedupe.py)
+import sys as _s, os as _o; _s.path.insert(0,_o.path.dirname(_o.path.abspath(__file__)))
+from tdx_dedupe import keep_indices
+out=[out[i] for i in keep_indices(out)]
 print(len(out))
 json.dump({'src':'تغريدات عادل بن صالح السليم على منصة إكس (@alsalimasz)','items':out},open('tadx.json','w'),ensure_ascii=False,separators=(',',':'))
 import random;random.seed(5)
