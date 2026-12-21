@@ -1605,7 +1605,7 @@ const TIPS = [
   'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
   'التثبيت: الاستخدام الأمثل أن تثبّت «مثاني» على الشاشة الرئيسية أو سطح المكتب من قائمة المتصفح («إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»)، فيُفتح كالتطبيق ويعمل بلا إنترنت فيما قرأته. وطريقة ذلك لجهازك في الإعدادات (⚙): «📲 تثبيت مثاني».',
   'إضاءة الصفحة: انقر على اللمبة الصفراء بجانب رقم الصفحة في الشريط العلوي، فيظهر شريط عرضي تضبط به إضاءة صفحات المصحف، و✕ يغلقه. ويُحفظ اختيارك.',
-  'ألوان صفحات المصحف: من الإعدادات (⚙) اضغط «🎨 ألوان صفحات المصحف»، فتختار ألوانًا جاهزة للخلفية والخط، أو تختار بنفسك لون الخلفية ولون الخط من «مخصص». وتتلوّن بها الصفحات بالخط ووضع النص وصور المصحف.',
+  'ألوان صفحات المصحف: من الإعدادات (⚙) اضغط «🎨 ألوان صفحات المصحف»، فتختار ألوانًا جاهزة للخلفية والخط، أو تختار بنفسك لون الخلفية ولون الخط من «مخصص» أو من دائرة الألوان ودرجاتها. وتتلوّن بها الصفحات بالخط ووضع النص وصور المصحف.',
 ];
 let tipIdx = store.get('tipIdx', 0) % TIPS.length;
 function showTips() {
@@ -2207,7 +2207,7 @@ const ABOUT = [
    "نقرتان متتاليتان على كلمة: معناها من «السراج في بيان غريب القرآن» للخضيري.",
    "ضغط مطوّل على آية: قائمة الآية.",
    "اللمبة الصفراء بجانب رقم الصفحة: شريط عرضي لضبط إضاءة صفحات المصحف.",
-   "ألوان صفحات المصحف (من الإعدادات): ألوان جاهزة للخلفية والخط، أو اختيار لون الخلفية ولون الخط في «مخصص». وتشمل الصفحات بالخط ووضع النص وصور المصحف، وتبقى النوافذ بألوانها.",
+   "ألوان صفحات المصحف (من الإعدادات): ألوان جاهزة للخلفية والخط، أو اختيار لون الخلفية ولون الخط في «مخصص» أو من دائرة الألوان ودرجاتها. وتشمل الصفحات بالخط ووضع النص وصور المصحف، وتبقى النوافذ بألوانها.",
    "ضغط مطوّل على رقم الآية: يجعلها علامة وقوف، ويظهر فوقها زر «خروج» خمس ثوانٍ.",
    "سحب إصبع واحدة نحو اليمين: تدبرات الصفحة. ونحو اليسار: كتاب «التبيان في آداب حملة القرآن».",
    "سحب إصبع واحدة نحو اليسار على أي نافذة: يغلقها ويعيدك إلى المصحف، وفي كل نافذة زر ✕ أيضًا.",
@@ -2338,6 +2338,17 @@ function applyPageTheme(t = store.get('pageTheme', PAGE_DEF)) {
   svg.querySelector('feColorMatrix').setAttribute('values', rows.join(' ') + ' 0 0 0 1 0');
 }
 applyPageTheme();
+function hsv2rgb(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+const rgb2hex = c => '#' + c.map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+function hex2hsv(h) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  let hu = 0;
+  if (d) hu = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(hu * 60 + 360) % 360, mx ? d / mx : 0, mx];
+}
 function showColors() {
   sheet.style.height = '';
   openSheet(`<div class="title">ألوان صفحات المصحف</div>
@@ -2348,7 +2359,12 @@ function showColors() {
     <div class="pclbl">لون الخلفية</div>
     <div class="pcpal">${BG_PAL.map(c => `<button class="pcdot" data-bg="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>
     <div class="pclbl">لون الخط</div>
-    <div class="pcpal">${INK_PAL.map(c => `<button class="pcdot" data-ink="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`);
+    <div class="pcpal">${INK_PAL.map(c => `<button class="pcdot" data-ink="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>
+    <div class="pchd">دائرة الألوان</div>
+    <div class="pcseg"><button data-w="bg" class="on">لون الخلفية</button><button data-w="ink">لون الخط</button></div>
+    <canvas id="pcWheel" width="240" height="240"></canvas>
+    <div class="pclbl">الدرجة</div>
+    <input type="range" id="pcVal" min="0" max="100" class="pcval">`);
   const mark = () => {
     const t = store.get('pageTheme', PAGE_DEF), eq = (x, y) => x.toUpperCase() === y.toUpperCase();
     $('#pcPrev').style.cssText = `background:${t.bg};color:${t.ink}`;
@@ -2360,6 +2376,38 @@ function showColors() {
   sheet.querySelectorAll('.pcsw').forEach(e => e.onclick = () => { const [bg, ink] = PAGE_THEMES[+e.dataset.t]; set({ bg, ink }); });
   sheet.querySelectorAll('[data-bg]').forEach(e => e.onclick = () => set({ ...store.get('pageTheme', PAGE_DEF), bg: e.dataset.bg }));
   sheet.querySelectorAll('[data-ink]').forEach(e => e.onclick = () => set({ ...store.get('pageTheme', PAGE_DEF), ink: e.dataset.ink }));
+  // دائرة الألوان: الزاوية لون، والبعد عن المركز تشبّعه، وشريط «الدرجة» فاتح أو داكن. تضبط الخلفية أو الخط بحسب الزر المختار
+  const cv = $('#pcWheel'), cx = cv.getContext('2d'), N = cv.width, Rr = N / 2 - 6, val = $('#pcVal');
+  let tgt = 'bg', hsv = hex2hsv(store.get('pageTheme', PAGE_DEF).bg);
+  const draw = () => {
+    const img = cx.createImageData(N, N), d = img.data;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = x - N / 2, dy = y - N / 2, r = Math.hypot(dx, dy) / Rr, i = (y * N + x) * 4;
+      if (r > 1) { d[i + 3] = 0; continue; }
+      const [R0, G0, B0] = hsv2rgb((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r, hsv[2]);
+      d[i] = R0; d[i + 1] = G0; d[i + 2] = B0; d[i + 3] = 255;
+    }
+    cx.putImageData(img, 0, 0);
+    const a = hsv[0] * Math.PI / 180, px = N / 2 + Math.cos(a) * hsv[1] * Rr, py = N / 2 + Math.sin(a) * hsv[1] * Rr;
+    cx.lineWidth = 3; cx.strokeStyle = hsv[2] > .5 ? '#000' : '#fff'; cx.beginPath(); cx.arc(px, py, 8, 0, 7); cx.stroke();
+    val.value = Math.round(hsv[2] * 100);
+  };
+  const apply = () => { const c = rgb2hex(hsv2rgb(...hsv)); set({ ...store.get('pageTheme', PAGE_DEF), [tgt]: c }); draw(); };
+  const pick = ev => {
+    const b = cv.getBoundingClientRect(), s = N / b.width;
+    const dx = (ev.clientX - b.left) * s - N / 2, dy = (ev.clientY - b.top) * s - N / 2;
+    hsv = [(Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, Math.hypot(dx, dy) / Rr), hsv[2]]; apply();
+  };
+  let down = false;
+  cv.onpointerdown = ev => { down = true; cv.setPointerCapture(ev.pointerId); pick(ev); };
+  cv.onpointermove = ev => { if (down) pick(ev); };
+  cv.onpointerup = cv.onpointercancel = () => { down = false; };
+  val.oninput = () => { hsv[2] = val.value / 100; apply(); };
+  sheet.querySelectorAll('[data-w]').forEach(e => e.onclick = () => {
+    tgt = e.dataset.w; sheet.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === e));
+    hsv = hex2hsv(store.get('pageTheme', PAGE_DEF)[tgt]); draw();
+  });
+  draw();
   mark();
 }
 

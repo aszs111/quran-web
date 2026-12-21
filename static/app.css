@@ -454,3 +454,10 @@ body.ptone .scanimg { mix-blend-mode: normal; filter: url(#pgTone); }
 .pcpal { display: flex; flex-wrap: wrap; gap: 9px; padding: 2px 4px; }
 .pcdot { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); }
 .pcprev { font-family: hafs, serif; font-size: 26px; text-align: center; padding: 10px; border-radius: 12px; border: 1px solid rgba(0,0,0,.15); margin: 0 4px; }
+
+/* دائرة الألوان ودرجاتها */
+.pcseg { display: flex; gap: 6px; margin: 2px 4px 8px; }
+.pcseg button { flex: 1; font-size: 19px; padding: 6px; border-radius: 10px; border: 1px solid #c9d3d8; background: #fff; }
+.pcseg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+#pcWheel { display: block; width: 240px; height: 240px; margin: 4px auto; touch-action: none; cursor: crosshair; }
+.pcval { width: calc(100% - 8px); margin: 4px; accent-color: var(--accent); }
