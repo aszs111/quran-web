@@ -69,7 +69,9 @@ async function boot() {
     lastHeader = ''; requestAnimationFrame(() => requestAnimationFrame(updateTextHeader));
     setTimeout(() => { lastHeader = ''; updateTextHeader(); }, 2200);
   }
-  if (!showInstall()) showStartCards();   // تنبيه التثبيت أولًا لمن يفتح من المتصفح
+  // رابط «الورد» (?wird=1): يفتح مباشرة على علامة الوقوف، وإلا على أول صفحة لم تُقرأ من الورد.
+  // يستعمله تطبيق «سكينة» في تنبيه الورد اليومي.
+  if (!openWirdLink() && !showInstall()) showStartCards();   // تنبيه التثبيت أولًا لمن يفتح من المتصفح
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -1149,6 +1151,24 @@ function showInstall(force) {
     if (r && r.outcome === 'accepted') { store.set('installDone', true); close(); }
   };
   return true;
+}
+
+// ---------- رابط إكمال الورد (?wird=1) ----------
+function openWirdLink() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('wird')) return false;
+  history.replaceState(null, '', location.pathname); // حتى لا يتكرر عند إعادة التحميل
+  if (bookmark) {
+    goToAyah(...bookmark, true);
+    toast(`علامة الوقوف: ${D.surahs[bookmark[0] - 1]} ${AR(bookmark[1])}`);
+    return true;
+  }
+  const st = wirdStats();
+  if (st && st.next) {
+    goToPos(st.next - 1);
+    toast(`متابعة الورد من صفحة ${AR(st.next)}`);
+  }
+  return true; // لا علامة ولا خطة: يبقى على آخر موضع قراءة
 }
 
 // ---------- بطاقتا الفتح: علامة الوقوف، ومتابعة الورد ----------
