@@ -217,6 +217,20 @@ function lineRef(p, idx) {
 }
 
 let lastHeader = '';
+// الشريط العلوي في الشاشات الضيقة: يصغَّر خط اسم السورة والجزء حتى يظهرا كاملين، وإن لم يتسع الجزء كُتب مختصرًا «ج ٢٧»
+function fitHeader() {
+  for (const id of ['#hSurah', '#hJuz']) {
+    const e = $(id); if (!e) continue;
+    e.style.fontSize = ''; e.title = e.textContent;
+    let f = parseFloat(getComputedStyle(e).fontSize);
+    while (e.scrollWidth > e.clientWidth + 1 && f > 14) { f -= 1; e.style.fontSize = f + 'px'; }
+    if (id === '#hJuz' && e.scrollWidth > e.clientWidth + 1) {
+      const n = (e.textContent.match(/[0-9\u0660-\u0669]+/) || [''])[0];
+      if (n) e.textContent = 'ج ' + n;
+    }
+  }
+}
+addEventListener('resize', () => requestAnimationFrame(fitHeader));
 function updateHeader() {
   if (mode === 'text') return updateTextHeader();
   const pos = currentPos(), i = Math.floor(pos), p = i + 1;
@@ -227,6 +241,7 @@ function updateHeader() {
   $('#hSurah').textContent = D.surahs[s - 1];
   $('#hPage').textContent = String(p); // أرقام لاتينية
   $('#hJuz').textContent = 'الجزء ' + juzOf(s, a); // رقم لاتيني قصير لا ينقطع
+  fitHeader();
 }
 
 let scrollQueued = false, saveTimer = 0;
@@ -305,6 +320,7 @@ function updateTextHeader() {
   $('#hSurah').textContent = D.surahs[s - 1];
   $('#hPage').textContent = String(p);
   $('#hJuz').textContent = 'الجزء ' + j;
+  fitHeader();
   store.set('tpos', [s, a]);
 }
 tscroller.addEventListener('scroll', () => { requestAnimationFrame(updateTextHeader); }, { passive: true });

@@ -461,3 +461,21 @@ body.ptone .scanimg { mix-blend-mode: normal; filter: url(#pgTone); }
 .pcseg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 #pcWheel { display: block; width: 240px; height: 240px; margin: 4px auto; touch-action: none; cursor: crosshair; }
 .pcval { width: calc(100% - 8px); margin: 4px; accent-color: var(--accent); }
+
+/* الشاشات الضيقة: تُضغط الأزرار والمسافات ليبقى اسم السورة والصفحة والجزء ظاهرة كاملة */
+@media (max-width: 480px) {
+  #top { gap: 3px; padding-left: 8px; padding-right: 8px; }
+  .hcell { font-size: 19px; }
+  .hsearch { width: 28px; }
+  .hsearch svg { width: 22px; height: 22px; }
+  .hmode { font-size: 17px; padding: 0 5px; height: 26px; }
+  .hlight { width: 22px; }
+  .hlight svg { width: 18px; height: 18px; }
+}
+@media (max-width: 370px) {
+  .hcell { font-size: 17px; }
+  .hsearch { width: 25px; }
+  .hsearch svg { width: 20px; height: 20px; }
+}
+
+#hSurah, #hJuz { text-overflow: clip; }
