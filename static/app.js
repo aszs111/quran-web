@@ -1605,6 +1605,7 @@ const TIPS = [
   'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
   'التثبيت: الاستخدام الأمثل أن تثبّت «مثاني» على الشاشة الرئيسية أو سطح المكتب من قائمة المتصفح («إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»)، فيُفتح كالتطبيق ويعمل بلا إنترنت فيما قرأته. وطريقة ذلك لجهازك في الإعدادات (⚙): «📲 تثبيت مثاني».',
   'إضاءة الصفحة: انقر على اللمبة الصفراء بجانب رقم الصفحة في الشريط العلوي، فيظهر شريط عرضي تضبط به إضاءة صفحات المصحف، و✕ يغلقه. ويُحفظ اختيارك.',
+  'ألوان صفحات المصحف: من الإعدادات (⚙) اضغط «🎨 ألوان صفحات المصحف»، فتختار ألوانًا جاهزة للخلفية والخط، أو تختار بنفسك لون الخلفية ولون الخط من «مخصص». وتتلوّن بها الصفحات بالخط ووضع النص وصور المصحف.',
 ];
 let tipIdx = store.get('tipIdx', 0) % TIPS.length;
 function showTips() {
@@ -2206,6 +2207,7 @@ const ABOUT = [
    "نقرتان متتاليتان على كلمة: معناها من «السراج في بيان غريب القرآن» للخضيري.",
    "ضغط مطوّل على آية: قائمة الآية.",
    "اللمبة الصفراء بجانب رقم الصفحة: شريط عرضي لضبط إضاءة صفحات المصحف.",
+   "ألوان صفحات المصحف (من الإعدادات): ألوان جاهزة للخلفية والخط، أو اختيار لون الخلفية ولون الخط في «مخصص». وتشمل الصفحات بالخط ووضع النص وصور المصحف، وتبقى النوافذ بألوانها.",
    "ضغط مطوّل على رقم الآية: يجعلها علامة وقوف، ويظهر فوقها زر «خروج» خمس ثوانٍ.",
    "سحب إصبع واحدة نحو اليمين: تدبرات الصفحة. ونحو اليسار: كتاب «التبيان في آداب حملة القرآن».",
    "سحب إصبع واحدة نحو اليسار على أي نافذة: يغلقها ويعيدك إلى المصحف، وفي كل نافذة زر ✕ أيضًا.",
@@ -2293,6 +2295,7 @@ function showSettings() {
     ${SCAN ? `<button class="bmrow" id="scanBtn" style="background:#F4EFE3;color:#6B4E16">🖼 صفحات المصحف: ${store.get('scan', true) ? 'صور مصحف المدينة ١٤٤١' : 'الخط'}</button>` : ''}
     <button class="bmrow" id="memStatsBtn" style="background:#F4EFE3;color:#6B4E16">📈 مؤشر جودة الحفظ</button>
     <button class="bmrow" id="visionBtn" style="background:#EEF2F8;color:#2F4F7A">👓 مقاس النظر: ${visionLabel(store.get('vision', 0))}</button>
+    <button class="bmrow" id="colorsBtn" style="background:#F3EEF8;color:#4A2F6B">🎨 ألوان صفحات المصحف</button>
     ${canFull() && !isStandalone() ? `<button class="bmrow" id="fullBtn" style="background:#EAF3EF;color:var(--accent)">⛶ ${inFull() ? 'الخروج من ملء الشاشة' : 'ملء الشاشة دون شريط العنوان'}</button>` : ''}
     ${!isStandalone() ? `<button class="bmrow" id="instBtn" style="background:#FBF6EC;color:#6B4E16">📲 تثبيت «مثاني» على الشاشة الرئيسية</button>` : ''}`);
   if ($('#fullBtn')) $('#fullBtn').onclick = () => {
@@ -2301,6 +2304,7 @@ function showSettings() {
   $('#showTipsBtn').onclick = () => { store.set('hideTips', false); closeAll(); showTips(); };
   $('#aboutBtn').onclick = showAbout;
   $('#visionBtn').onclick = showVision;
+  $('#colorsBtn').onclick = showColors;
   $('#memStatsBtn').onclick = showMemStats;
   if ($('#scanBtn')) $('#scanBtn').onclick = () => {
     const on = !store.get('scan', true); store.set('scan', on); closeAll();
@@ -2310,6 +2314,55 @@ function showSettings() {
 }
 $('#hSet').onclick = showSettings;
 // إضاءة الصفحة: اللمبة بجانب رقم الصفحة تفتح شريطًا عرضيًا يخفّف إضاءة صفحات المصحف (٣٠٪ – ١٠٠٪) ويُحفظ الاختيار
+// ---------- ألوان صفحات المصحف (الإعدادات ⚙): ألوان جاهزة، أو اختيار لون الخلفية ولون الخط ----------
+// تشمل الصفحات بالخط، ووضع النص، وصور المصحف (تُحوَّل إلى لونين بالمرشّح #pgTone). النوافذ والشريط العلوي لا تتغير.
+const PAGE_DEF = { bg: '#FBF7EC', ink: '#000000' };
+const PAGE_THEMES = [['#FBF7EC', '#000000'], ['#FFFFFF', '#000000'], ['#F4ECD8', '#3B2A1A'], ['#EAF4EA', '#0F2E1F'],
+  ['#EAF2FA', '#10243A'], ['#ECECEC', '#111111'], ['#1A1A1A', '#E8E2D0'], ['#0F1B2B', '#E6EEF5']];
+const BG_PAL = ['#FBF7EC', '#FFFFFF', '#FFF8E7', '#F4ECD8', '#EFE6D2', '#EAF4EA', '#DCEFE3', '#EAF2FA', '#DDEBF7',
+  '#F3EAF6', '#FCEEEE', '#ECECEC', '#D9D9D9', '#2B2B2B', '#1A1A1A', '#0F1B2B', '#13261D', '#2A1E14'];
+const INK_PAL = ['#000000', '#1B1B1B', '#3B2A1A', '#5A3A1E', '#0F2E1F', '#1F5C4A', '#10243A', '#1E3A6E', '#4A1E5A',
+  '#7A2430', '#444444', '#6B6B6B', '#FFFFFF', '#E8E2D0', '#E6EEF5', '#F5E6B8', '#CFE8D6', '#F2C9C9'];
+function applyPageTheme(t = store.get('pageTheme', PAGE_DEF)) {
+  const r = document.documentElement.style;
+  r.setProperty('--pbg', t.bg); r.setProperty('--pink', t.ink);
+  document.body.classList.toggle('ptone', !(t.bg.toUpperCase() === PAGE_DEF.bg && t.ink.toUpperCase() === PAGE_DEF.ink));
+  let svg = document.getElementById('pgToneSvg');
+  if (!svg) {
+    document.body.insertAdjacentHTML('beforeend', '<svg id="pgToneSvg" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="pgTone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"/></filter></svg>');
+    svg = document.getElementById('pgToneSvg');
+  }
+  // كل نقطة: لون الخط + (الخلفية − الخط) × إضاءتها، فالأسود يصير لون الخط، وورق الصورة يصير لون الخلفية
+  const c = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255), bg = c(t.bg), ink = c(t.ink), a = 1 / 0.95, b = -0.05 / 0.95;
+  const rows = [0, 1, 2].map(i => { const k = bg[i] - ink[i]; return [k * a * .299, k * a * .587, k * a * .114, 0, ink[i] + k * b].map(v => +v.toFixed(4)).join(' '); });
+  svg.querySelector('feColorMatrix').setAttribute('values', rows.join(' ') + ' 0 0 0 1 0');
+}
+applyPageTheme();
+function showColors() {
+  sheet.style.height = '';
+  openSheet(`<div class="title">ألوان صفحات المصحف</div>
+    <div class="pchd">ألوان جاهزة</div>
+    <div class="pcgrid">${PAGE_THEMES.map(([b, i], n) => `<button class="pcsw" data-t="${n}" style="background:${b};color:${i}" translate="no">بِسۡمِ ٱللَّهِ</button>`).join('')}</div>
+    <div class="pchd">مخصص</div>
+    <div class="pcprev" id="pcPrev" translate="no">ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ</div>
+    <div class="pclbl">لون الخلفية</div>
+    <div class="pcpal">${BG_PAL.map(c => `<button class="pcdot" data-bg="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>
+    <div class="pclbl">لون الخط</div>
+    <div class="pcpal">${INK_PAL.map(c => `<button class="pcdot" data-ink="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`);
+  const mark = () => {
+    const t = store.get('pageTheme', PAGE_DEF), eq = (x, y) => x.toUpperCase() === y.toUpperCase();
+    $('#pcPrev').style.cssText = `background:${t.bg};color:${t.ink}`;
+    sheet.querySelectorAll('.pcsw').forEach(e => { const [b, i] = PAGE_THEMES[+e.dataset.t]; e.classList.toggle('on', eq(b, t.bg) && eq(i, t.ink)); });
+    sheet.querySelectorAll('[data-bg]').forEach(e => e.classList.toggle('on', eq(e.dataset.bg, t.bg)));
+    sheet.querySelectorAll('[data-ink]').forEach(e => e.classList.toggle('on', eq(e.dataset.ink, t.ink)));
+  };
+  const set = t => { store.set('pageTheme', t); applyPageTheme(t); mark(); };
+  sheet.querySelectorAll('.pcsw').forEach(e => e.onclick = () => { const [bg, ink] = PAGE_THEMES[+e.dataset.t]; set({ bg, ink }); });
+  sheet.querySelectorAll('[data-bg]').forEach(e => e.onclick = () => set({ ...store.get('pageTheme', PAGE_DEF), bg: e.dataset.bg }));
+  sheet.querySelectorAll('[data-ink]').forEach(e => e.onclick = () => set({ ...store.get('pageTheme', PAGE_DEF), ink: e.dataset.ink }));
+  mark();
+}
+
 function applyLight(v) {
   const f = v >= 100 ? '' : `brightness(${v / 100})`;
   for (const el of [$('#scroller'), $('#tscroller')]) el.style.filter = f;

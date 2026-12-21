@@ -40,13 +40,13 @@ button { font-family: inherit; color: inherit; background: none; border: 0; padd
 .ln.c { justify-content: center; gap: .25em; }
 .w, .m {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-  -webkit-text-stroke: var(--st) #000; color: var(--ink); line-height: 1.4; border-radius: 5px;
+  -webkit-text-stroke: var(--st) var(--qink, #000); color: var(--ink); line-height: 1.4; border-radius: 5px;
   font-synthesis: none; text-rendering: geometricPrecision;
 }
 .m { border-radius: 50%; }
 .sel { background: var(--sel); }
 .bm { background: var(--bm); }
-.bsml { text-align: center; width: 100%; font-family: bsml; direction: rtl; unicode-bidi: bidi-override; -webkit-text-stroke: .004em #000; }
+.bsml { text-align: center; width: 100%; font-family: bsml; direction: rtl; unicode-bidi: bidi-override; -webkit-text-stroke: .004em var(--qink, #000); color: var(--qink, #000); }
 .sh {
   width: 100%; height: 82%; display: grid; place-items: center; border-radius: 999px;
   border: 1.3px solid rgba(176,138,62,.85); box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 3.8px rgba(176,138,62,.55);
@@ -173,14 +173,14 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 /* ظل الكعب من الجهة الداخلية: الصفحة الفردية يمنى (كعبها يسارها)، والزوجية يسرى (كعبها يمينها) */
 .page.odd, .tp.odd { --sd: to right; } .page.even, .tp.even { --sd: to left; }
 .page, .tp { background: linear-gradient(var(--sd), rgba(55,38,12,.30) 0, rgba(55,38,12,.16) 12px, rgba(55,38,12,.07) 30px, rgba(55,38,12,.02) 52px, transparent 70px); }
-.tx { -webkit-text-stroke: var(--vstroke, 0) #000; paint-order: stroke fill; font-family: hafs, serif; font-size: var(--tsize); line-height: 2.15; text-align: justify; text-align-last: center; margin: 0; color: #000;
-  -webkit-text-stroke: .012em #000; word-spacing: .05em; }
+.tx { -webkit-text-stroke: var(--vstroke, 0) var(--qink, #000); paint-order: stroke fill; font-family: hafs, serif; font-size: var(--tsize); line-height: 2.15; text-align: justify; text-align-last: center; margin: 0; color: var(--qink, #000);
+  -webkit-text-stroke: .012em var(--qink, #000); word-spacing: .05em; }
 .ta { border-radius: 6px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .tm { white-space: nowrap; }
 .ta.sel { background: var(--sel); } .ta.bm { background: var(--bm); }
 .tsh { height: calc(var(--tsize) * 2.2); display: flex; align-items: center; margin: 10px 0 4px; }
 .tsh .sh { height: 100%; font-size: calc(var(--tsize) * 0.95); }
-.tbs { font-family: hafs, serif; font-size: var(--tsize); text-align: center; line-height: 2.2; -webkit-text-stroke: .012em #000; }
+.tbs { font-family: hafs, serif; font-size: var(--tsize); text-align: center; line-height: 2.2; -webkit-text-stroke: .012em var(--qink, #000); color: var(--qink, #000); }
 .pmark { display: flex; align-items: center; gap: 12px; margin: 8px 0; color: var(--accent); font-size: 24px; font-weight: 700; }
 .pmark::before, .pmark::after { content: ""; flex: 1; height: 1px; background: rgba(31,92,74,.22); }
 .hmode { font-size: 19px; font-weight: 700; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 9px; padding: 0 7px; height: 28px; }
@@ -439,3 +439,18 @@ i.mu-start { background: rgb(var(--mu-start)); } i.mu-mid { background: rgb(var(
 #lightBar .lic { color: #D9A400; font-size: 20px; }
 #lightBar #lightVal { min-width: 3.2em; text-align: center; color: var(--muted); font-weight: 600; }
 #lightBar .lx { font-size: 18px; color: var(--muted); width: 30px; }
+
+/* ======================= ألوان صفحات المصحف (الإعدادات ⚙) =======================
+   --pbg و--pink يضبطهما applyPageTheme على الجذر؛ وتُعرَّف --bg و--ink داخل منطقتي القراءة وحدهما،
+   فتتلوّن الصفحات (الخط ووضع النص والصور) وتبقى النوافذ والشريط العلوي كما هي. */
+#scroller, #tscroller { --bg: var(--pbg, #FBF7EC); --ink: var(--pink, #000); --qink: var(--pink, #000); background: var(--bg); }
+/* صور المصحف بغير الألوان الأصلية: تُحوَّل إلى لونين (الخط والخلفية) بالمرشّح #pgTone */
+body.ptone .scanimg { mix-blend-mode: normal; filter: url(#pgTone); }
+.pchd { font-size: 21px; font-weight: 700; color: var(--accent); margin: 12px 4px 6px; }
+.pclbl { font-size: 19px; color: var(--muted); margin: 10px 4px 4px; }
+.pcgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.pcsw { font-family: hafs, serif; font-size: 22px; height: 54px; border-radius: 12px; border: 1px solid rgba(0,0,0,.18); }
+.pcsw.on, .pcdot.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pcpal { display: flex; flex-wrap: wrap; gap: 9px; padding: 2px 4px; }
+.pcdot { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); }
+.pcprev { font-family: hafs, serif; font-size: 26px; text-align: center; padding: 10px; border-radius: 12px; border: 1px solid rgba(0,0,0,.15); margin: 0 4px; }
