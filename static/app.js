@@ -1,5 +1,8 @@
+// الشاشة الافتتاحية: ثانيتان ثم تختفي (نُقلت من سكربت داخلي في index.html لتعمل سياسة أمان المحتوى)
+setTimeout(function () { var sp = document.getElementById('splash'); if (sp) { sp.className = 'out'; setTimeout(function () { sp.remove(); }, 500); } }, 2000);
+
 'use strict';
-/* مثاني — نسخة المتصفح من المصحف
+/* مصحف روض — نسخة المتصفح من المصحف
    عرض متصل لصفحات مصحف المدينة بخطوط مجمع الملك فهد (QPC V1)، مع التمرير التلقائي،
    والتلاوة، وتفسير السعدي، ومعاني الكلمات، وعلامة الوقوف. */
 
@@ -71,7 +74,7 @@ async function boot() {
   }
   // رابط «الورد» (?wird=1): يفتح مباشرة على علامة الوقوف، وإلا على أول صفحة لم تُقرأ من الورد.
   // يستعمله تطبيق «سكينة» في تنبيه الورد اليومي.
-  if (!openWirdLink() && !showInstall()) showStartCards();   // تنبيه التثبيت أولًا لمن يفتح من المتصفح
+  if (!openShareLink() && !openWirdLink() && !showInstall()) showStartCards();   // رابط المشاركة، ثم تنبيه التثبيت
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -108,6 +111,7 @@ function layout() {
 }
 
 function pageAt(y) { // بحث ثنائي
+  if (!L) return 0;   // حارس: قبل اكتمال التخطيط
   let lo = 0, hi = 603;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (L.tops[mid] <= y) lo = mid; else hi = mid - 1; }
   return lo;
@@ -117,10 +121,11 @@ function currentPos() {
   return i + Math.min(0.999, Math.max(0, (c - L.tops[i]) / L.heights[i]));
 }
 function goToPos(pos) {
+  if (!L || !D) return;   // حارس: قد يُستدعى قبل أن يكتمل حساب التخطيط
   const i = Math.floor(pos), f = pos - i;
   scroller.scrollTop = L.tops[i] + f * L.heights[i] - scroller.clientHeight / 2;
 }
-function goToPage(p) { scroller.scrollTop = L.tops[p - 1]; }
+function goToPage(p) { if (!L) return; scroller.scrollTop = L.tops[p - 1]; }
 function goToAyah(s, a, center = false) {
   if (mode !== 'text') { goToPage(D.ayahPage.get(s + ':' + a)); return; }
   const el = tpagesEl.querySelector(`.ta[data-a="${s}:${a}"]`) || tpagesEl.querySelector(`.tp[data-p="${TX.ayahPage.get(s + ':' + a)}"]`);
@@ -189,6 +194,7 @@ function renderPage(p) {
   pagesEl.appendChild(el);
   rendered.set(p, el);
   if (MEM.on || MEM.marks.size) memPaint(el);
+  spotPaint(el);
   if (MUT.on) mutPaint(el);
   loadPageFont(p).then(() => { el.style.visibility = ''; });
 }
@@ -232,6 +238,7 @@ function fitHeader() {
 }
 addEventListener('resize', () => requestAnimationFrame(fitHeader));
 function updateHeader() {
+  if (!L || !D) return;   // حارس: قد يُستدعى قبل أن يكتمل حساب التخطيط
   if (mode === 'text') return updateTextHeader();
   const pos = currentPos(), i = Math.floor(pos), p = i + 1;
   const [s, a] = lineRef(p, Math.floor((pos - i) * D.pages[i].length));
@@ -246,6 +253,7 @@ function updateHeader() {
 
 let scrollQueued = false, saveTimer = 0;
 function onScroll() {
+  if (!L || !D) return;   // حارس: قد يُستدعى قبل أن يكتمل حساب التخطيط
   if (scrollQueued) return;
   scrollQueued = true;
   requestAnimationFrame(() => {
@@ -298,6 +306,7 @@ async function buildText() {
   tsize(TX.size);
   TX.built = true;
   if (MUT.on) mutPaint(tpagesEl);
+  spotPaint(tpagesEl);
 }
 function textAyahAtCenter() {
   const r = tscroller.getBoundingClientRect();
@@ -810,6 +819,7 @@ $('#menu').addEventListener('click', e => {
   if (b.dataset.act === 'tafsir') showTafsir(...selected);
   if (b.dataset.act === 'recite') showAudio(...selected, true);
   if (b.dataset.act === 'copy') showCopy(...selected);
+  if (b.dataset.act === 'share') showShare(...selected);
   if (b.dataset.act === 'wird') { setSelected(null); showWird(); }
   if (b.dataset.act === 'memo') showMemStart(...selected);
   if (b.dataset.act === 'mut') { const r = selected; closeAll(); mutEnter(r); }
@@ -1143,15 +1153,15 @@ function installSteps() {
   if (ios) return ['افتح الموقع في متصفح سفاري.', 'اضغط زر المشاركة ⬆️ في شريط المتصفح.', 'اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».'];
   if (/SamsungBrowser/.test(ua)) return ['اضغط زر القائمة ☰ أسفل المتصفح.', 'اختر «إضافة صفحة إلى» ثم «الشاشة الرئيسية».'];
   if (/Android/.test(ua)) return ['اضغط زر القائمة ⋮ أعلى المتصفح.', 'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».', 'اضغط «تثبيت» أو «إضافة».'];
-  return ['اضغط أيقونة التثبيت في آخر شريط العنوان، أو افتح قائمة المتصفح ⋮.', 'اختر «تثبيت مثاني» أو «تثبيت هذا الموقع كتطبيق».', 'يظهر «مثاني» بعدها على سطح المكتب وفي قائمة البرامج.'];
+  return ['اضغط أيقونة التثبيت في آخر شريط العنوان، أو افتح قائمة المتصفح ⋮.', 'اختر «تثبيت مصحف روض» أو «تثبيت هذا الموقع كتطبيق».', 'يظهر «مصحف روض» بعدها على سطح المكتب وفي قائمة البرامج.'];
 }
 function showInstall(force) {
   if (isStandalone() || (!force && (store.get('installDone', false) || store.get('installNever', false)))) return false;
   const ov = document.createElement('div'); ov.id = 'instOv';
   ov.innerHTML = `<div class="instCard"><button class="xclose" id="instX" aria-label="إغلاق">✕</button>
     <div class="inst-ic">📲</div>
-    <div class="inst-t">تنبيه مهم: ثبّت «مثاني» على جهازك</div>
-    <div class="inst-p">الاستخدام الأمثل أن تضع «مثاني» على الشاشة الرئيسية أو سطح المكتب، فيُفتح كالتطبيق بملء الشاشة دون شريط المتصفح، ويعمل دون إنترنت فيما قرأته.</div>
+    <div class="inst-t">تنبيه مهم: ثبّت «مصحف روض» على جهازك</div>
+    <div class="inst-p">الاستخدام الأمثل أن تضع «مصحف روض» على الشاشة الرئيسية أو سطح المكتب، فيُفتح كالتطبيق بملء الشاشة دون شريط المتصفح، ويعمل دون إنترنت فيما قرأته.</div>
     <div class="inst-h">طريقة التثبيت من إعدادات المتصفح:</div>
     <ol class="inst-steps">${installSteps().map(t => `<li>${t}</li>`).join('')}</ol>
     <button class="tb fill" id="instNow"${installEvt ? '' : ' hidden'}>ثبّت الآن</button>
@@ -1408,7 +1418,7 @@ function mutShareText(ph) {
     const ws = MUT.words.get(s + ':' + a) || [];
     return `• ${D.surahs[s - 1]} ${AR(a)}: ${ws[w - 2] ? ws[w - 2] + ' ' : ''}[${ph[0]}]${ws[w - 1 + n] ? ' ' + ws.slice(w - 1 + n, w + 1 + n).join(' ') + ' …' : ' (آخر الآية)'}`;
   });
-  return `من المتشابهات في القرآن الكريم:\n﴿${ph[0]}﴾\nتتكرر ${mrat(ph[2].length)}:\n${rows.join('\n')}\n\nفك التشابه: انتبه إلى الكلمة التي قبل العبارة والتي بعدها في كل موضع.\n\nمن تطبيق «مثاني»: ${location.origin + location.pathname}`;
+  return `من المتشابهات في القرآن الكريم:\n﴿${ph[0]}﴾\nتتكرر ${mrat(ph[2].length)}:\n${rows.join('\n')}\n\nفك التشابه: انتبه إلى الكلمة التي قبل العبارة والتي بعدها في كل موضع.\n\nمن تطبيق «مصحف روض»: ${location.origin + location.pathname}`;
 }
 async function mutShare(ph) {
   const text = mutShareText(ph);
@@ -1592,11 +1602,11 @@ const TIPS = [
   'انقر على الصفحة لتشغيل التمرير التلقائي، وانقر مرة أخرى لإيقافه. وزرّا + و − الأحمران لضبط سرعته.',
   'اضغط ضغطة مطوّلة على أي آية لتظهر قائمة فيها: التلاوة بأصوات عدد من القراء، وتفسير السعدي.',
   'زر «نص» أعلى الشاشة يعرض القرآن نصًّا بخط المصحف يلتف مع الشاشة، وتكبّره وتصغّره بإصبعين.',
-  'الإعدادات: زر الترس ⚙ بجانب العدسة أعلى الشاشة يجمع الإعدادات كلها: عرض التلميحات، والتعريف بمثاني، وصور المصحف أو الخط، ومقاس النظر، ومؤشر جودة الحفظ، وملء الشاشة.',
+  'الإعدادات: زر الترس ⚙ بجانب العدسة أعلى الشاشة يجمع الإعدادات كلها: عرض التلميحات، والتعريف بمصحف روض، وصور المصحف أو الخط، ومقاس النظر، ومؤشر جودة الحفظ، وملء الشاشة.',
   'انقر نقرتين على أي كلمة ليظهر معناها من كتاب «السراج في بيان غريب القرآن» للخضيري.',
   'في نافذة التلاوة اضغط «☆ افتراضي» أمام اسم القارئ، فإذا طلبت التلاوة من القائمة بدأ التشغيل بصوته مباشرة.',
 'مراجعة الحفظ: اضغط مطوّلًا على آية واختر «مراجعة الحفظ»، فتُخفى الكلمات وتتلو من حفظك، ويكشف التطبيق الكلمة المبدّلة والمتروكة والزائدة، ثم يعطيك تقييمًا. وزر «أعد الآية» يعيد الآية التي أنت فيها، و«من البداية» يعيد المقطع كله. وتجد «مؤشر جودة الحفظ» في الإعدادات (⚙ أعلى الشاشة).',
-    'اضغط زر الميكروفون أعلى الشاشة وقل: «سورة النور» للانتقال إلى السورة، أو «ابحث الصبر» للبحث في الكلمات، أو «صفحة ١٠٠»، أو «الجزء ٣». والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مثاني» ثم الأمر، مثل «مثاني سورة آل عمران».',
+    'اضغط زر الميكروفون أعلى الشاشة وقل: «سورة النور» للانتقال إلى السورة، أو «ابحث الصبر» للبحث في الكلمات، أو «صفحة ١٠٠»، أو «الجزء ٣». والضغطة المطولة عليه تشغّل الاستماع الدائم: قل «مصحف روض» ثم الأمر، مثل «مصحف روض سورة آل عمران».',
   'اضغط ضغطة مطوّلة على رقم الآية لتضع علامة الوقوف، فتتلوّن الآية وتعرف أين انتهيت. والضغطة نفسها تزيلها.',
   'انقر اسم السورة أعلى الشاشة لفهرس السور، وفيه الانتقال إلى علامة الوقوف، ورقم الصفحة للانتقال إلى صفحة، والجزء لقائمة الأجزاء.',
   'الورد: اضغط ضغطة مطوّلة على أي آية واختر «الورد»، فتحدد مدة ختمتك، ويتابع التطبيق قراءتك ويعطيك تقارير يومية وكل ٣ أيام وأسبوعية.',
@@ -1616,12 +1626,15 @@ const TIPS = [
   'تدبرات: اسحب إصبعك على الصفحة نحو اليمين لتظهر تدبرات الصفحة التي تقرؤها، أو اختر «تدبرات» من الضغطة المطوّلة على الآية. وتظهر لك بطاقة تدبرات عند كل فتح.',
   'مصحف المتشابهات: اضغط مطوّلًا على آية واختر «مصحف المتشابهات»، فتُلوَّن العبارات المكررة في القرآن، وخواتيم الآيات المتشابهة بلون آخر. انقر على عبارة ملوّنة لترى مواضعها وتذهب إليها، ثم زر «رجوع إلى المواضع» يعيدك إلى القائمة، وجرّب «فك التشابه» ففيه مقترح يبيّن ما يفرّق بين المواضع، ثم كلام أهل العلم في المتشابه: السخاوي والكرماني وابن جماعة والإسكافي وابن الزبير، وزر «مشاركة» يرسلها لغيرك. وزر ⚙ في شريطه يختار النطاق، أو خواتيم الآيات وحدها، و✕ يعيدك إلى المصحف.',
   'لإغلاق أي نافذة قراءة (التدبرات، والتفسير، وفك التشابه…) والعودة إلى المصحف: اسحب إصبعك عليها نحو اليسار.',
-  'تعريف بمثاني: من الإعدادات (⚙) اضغط «ℹ️ تعريف بمثاني» لتقرأ شرحًا لشاشات التطبيق ووظائفه وطريقة استعماله.',
+  'تعريف بمصحف روض: من الإعدادات (⚙) اضغط «ℹ️ تعريف بمصحف روض» لتقرأ شرحًا لشاشات التطبيق ووظائفه وطريقة استعماله.',
   'تدبر خاص: في نافذة التدبرات قسم «تدبر خاص» فيه تدبرات صاحب التطبيق من تغريداته، كل تدبر عند صفحة آيته. والآية التي لها تدبر خاص يكون رقمها أغمق قليلًا.',
   'كتاب «التبيان في آداب حملة القرآن» للنووي: اسحب إصبعك على صفحة المصحف نحو اليسار ليُفتح الكتاب مشكولًا متصلًا، وانقر عليه لتشغيل التمرير التلقائي حتى آخره. ويحفظ التطبيق موضع قراءتك، والسحب أو ✕ يعيدك إلى المصحف.',
-  'التثبيت: الاستخدام الأمثل أن تثبّت «مثاني» على الشاشة الرئيسية أو سطح المكتب من قائمة المتصفح («إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»)، فيُفتح كالتطبيق ويعمل بلا إنترنت فيما قرأته. وطريقة ذلك لجهازك في الإعدادات (⚙): «📲 تثبيت مثاني».',
+  'التثبيت: الاستخدام الأمثل أن تثبّت «مصحف روض» على الشاشة الرئيسية أو سطح المكتب من قائمة المتصفح («إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»)، فيُفتح كالتطبيق ويعمل بلا إنترنت فيما قرأته. وطريقة ذلك لجهازك في الإعدادات (⚙): «📲 تثبيت مصحف روض».',
   'إضاءة الصفحة: انقر على اللمبة الصفراء بجانب رقم الصفحة في الشريط العلوي، فيظهر شريط عرضي تضبط به إضاءة صفحات المصحف، و✕ يغلقه. ويُحفظ اختيارك.',
   'ألوان صفحات المصحف: من الإعدادات (⚙) اضغط «🎨 ألوان صفحات المصحف»، فتختار ألوانًا جاهزة للخلفية والخط، أو تختار بنفسك لون الخلفية ولون الخط من «مخصص» أو من دائرة الألوان ودرجاتها. وتتلوّن بها الصفحات بالخط ووضع النص وصور المصحف.',
+  'الخصوصية: «مصحف روض» لا يطلب حسابًا ولا يحفظ عنك شيئًا عنده؛ ورْدك وعلامتك وسجل حفظك في جهازك وحده. وتفصيل ذلك في ⚙ الإعدادات ← «سياسة الخصوصية»، وفيه ما يخرج من جهازك ومتى: التلاوات، ومراجعة الحفظ، والأوامر الصوتية، وعدّاد الزيارات.',
+  'مشاركة الآية: اضغط مطوّلًا على الآية ثم «مشاركة»، فتخرج بطاقة بألوان المصحف فيها الآية وعزوها واسم الموقع. واختر «مربّعة» للواتساب والمجموعات، أو «قصة» لحالة الواتساب وسناب شات. ومعها زر لنسخ النص مع رابط يفتح على الآية نفسها.',
+  'أثر التسميع: كلّما أخطأتَ في كلمة أثناء مراجعة الحفظ بقيت عليها علامة صفراء كأنك علّمتها بقلم، فتعرف مواضع ضعفك حين تقرأ. وكلّما سمّعتها صحيحة خفّ لونها حتى يزول. وتتحكم فيه من ⚙ الإعدادات ← «أثر التسميع».',
 ];
 let tipIdx = store.get('tipIdx', 0) % TIPS.length;
 function showTips() {
@@ -1791,6 +1804,7 @@ function memClear() {
   memFont(false);
   document.querySelectorAll('.mhide,.mpeek,.mwrong,.momit,.madd,.mskip').forEach(el => el.classList.remove('mhide', 'mpeek', 'mwrong', 'momit', 'madd', 'mskip'));
   MEM.marks.clear();
+  spotPaint();   // أثر التسميع يبقى بعد زوال علامات الجلسة
 }
 function memEl(k) {
   const [s, a, w] = k.split(':');
@@ -1956,6 +1970,7 @@ function memReport() {
   const errs = [...MEM.errs.values()].sort((x, y) => (MEM.idx.get(memKey(x.location.surah, x.location.ayah, x.location.word)) ?? 0) - (MEM.idx.get(memKey(y.location.surah, y.location.ayah, y.location.word)) ?? 0));
   const words = MEM.upto + 1;
   if (words < 3) { memClear(); toast('لم يُسمع ما يكفي للتقييم'); return; }
+  spotCommit(errs);   // تثبيت أثر التسميع: يشتدّ عند الخطأ ويخفّ عند الإصابة
   const score = memScore(words, errs), [g, col] = memGrade(score);
   const by = {}; for (const e of errs) by[e.errorClass] = (by[e.errorClass] || 0) + 1;
   const log = store.get('memLog', []);
@@ -2028,8 +2043,8 @@ function showMemStats() {
 }
 
 // ---------- الأوامر الصوتية ----------
-// يقول القارئ «مثاني» ثم اسم السورة أو «صفحة ١٠٠» أو «الجزء ٣» أو كلمات من القرآن.
-// نقرة على زر الميكروفون: استماع لأمر واحد. ضغطة مطولة: استماع دائم ينتظر كلمة «مثاني».
+// يقول القارئ «مصحف روض» ثم اسم السورة أو «صفحة ١٠٠» أو «الجزء ٣» أو كلمات من القرآن.
+// نقرة على زر الميكروفون: استماع لأمر واحد. ضغطة مطولة: استماع دائم ينتظر كلمة «مصحف روض».
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const VNUM = { 'واحد': 1, 'احد': 1, 'اثنين': 2, 'اثنان': 2, 'ثلاث': 3, 'ثلاثه': 3, 'اربع': 4, 'اربعه': 4, 'خمس': 5, 'خمسه': 5, 'ست': 6, 'سته': 6,
   'سبع': 7, 'سبعه': 7, 'ثمان': 8, 'ثماني': 8, 'ثمانيه': 8, 'تسع': 9, 'تسعه': 9, 'عشر': 10, 'عشره': 10, 'عشرين': 20, 'ثلاثين': 30, 'اربعين': 40,
@@ -2068,7 +2083,7 @@ function lev(a, b) {
 // ينفّذ الأمر، ويرجع true إن فهمه
 function voiceCommand(raw, needWake) {
   let t = raw.trim();
-  const w = t.match(/(^|\s)(ال)?مثاني\s*/);
+  const w = t.match(/(^|\s)(ال)?مصحف روض\s*/);
   if (needWake && !w) return false;
   if (w) t = t.slice(w.index + w[0].length).trim();
   if (!t) return false;
@@ -2121,7 +2136,7 @@ function voiceStart(always) {
   };
   try { r.start(); } catch (_) {}
   $('#hMic').classList.add(always ? 'always' : 'on');
-  toast(always ? 'الاستماع الدائم: قل «مثاني» ثم «سورة …» أو «ابحث …» أو «صفحة …»' : 'تكلّم: «سورة …» أو «ابحث …» أو «صفحة …» أو «الجزء …»');
+  toast(always ? 'الاستماع الدائم: قل «مصحف روض» ثم «سورة …» أو «ابحث …» أو «صفحة …»' : 'تكلّم: «سورة …» أو «ابحث …» أو «صفحة …» أو «الجزء …»');
 }
 function voiceStop() {
   const r = VOICE.rec; VOICE.rec = null; VOICE.always = false;
@@ -2189,12 +2204,12 @@ function showVision() {
   hp.addEventListener('click', e => { if (fired) { e.stopImmediatePropagation(); e.preventDefault(); fired = false; } }, true);
 }
 
-// ---------- تعريف بمثاني (النص نفسه في أندرويد: ABOUT في Sheets.kt) ----------
+// ---------- تعريف بمصحف روض (النص نفسه في أندرويد: ABOUT في Sheets.kt) ----------
 const ABOUT = [
  [
-  "ما «مثاني»؟",
+  "ما «مصحف روض»؟",
   [
-   "«مثاني» مصحف لقراءة القرآن الكريم بتمرير عمودي متصل، تنساب فيه الصفحات بعضها تحت بعض كما تُقرأ صفحة طويلة واحدة، بلا تقليب ولا انقطاع. ومعه أدوات تعين على التلاوة والتدبر والحفظ والمراجعة، كلها في متناول اليد دون أن تزاحم المصحف.",
+   "«مصحف روض» مصحف لقراءة القرآن الكريم بتمرير عمودي متصل، تنساب فيه الصفحات بعضها تحت بعض كما تُقرأ صفحة طويلة واحدة، بلا تقليب ولا انقطاع. ومعه أدوات تعين على التلاوة والتدبر والحفظ والمراجعة، كلها في متناول اليد دون أن تزاحم المصحف.",
    "وله نسختان متكافئتان: تطبيق لأندرويد، وموقع يعمل في المتصفح، فيهما الميزات نفسها.",
    "https://aszs111.github.io/quran-web/",
    "ومن يستعمل الموقع فالأمثل أن يثبّته على الشاشة الرئيسية أو سطح المكتب من قائمة المتصفح («إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»)، فيُفتح كالتطبيق بملء الشاشة ويعمل دون إنترنت فيما قرأه. وتظهر طريقة ذلك في أول الفتح، وفي الإعدادات (⚙)."
@@ -2241,7 +2256,7 @@ const ABOUT = [
  [
   "الورد وتاج الوقار",
   [
-   "تختار مدة الختمة، فيقسم «مثاني» القرآن على أيامها. وتُحسب الصفحة مقروءة إذا بقيت في وسط الشاشة عشرين ثانية.",
+   "تختار مدة الختمة، فيقسم «مصحف روض» القرآن على أيامها. وتُحسب الصفحة مقروءة إذا بقيت في وسط الشاشة عشرين ثانية.",
    "وترى تقدمك في رسم بياني ليومك ولثلاثة أيام وللأسبوع: أحمر دون ثلثي الورد، وبرتقالي من الثلثين، وأخضر عند تمامه. وفي أسفله حديث «من قرأ حرفًا من كتاب الله…» وعدد الأحرف التي قرأتها من مجموع ٣٢٣٬٦٧١ حرفًا.",
    "وعند إتمام ورد اليوم، وعند كل عشرة آلاف حرف، يومض «تاج الوقار» خمس ثوانٍ مع عدد ما أنجزت."
   ]
@@ -2268,7 +2283,7 @@ const ABOUT = [
  [
   "مراجعة الحفظ (في نسخة الويب)",
   [
-   "تُخفى الكلمات وتتلو من حفظك، فيكشف «مثاني» الكلمة المبدّلة والمتروكة والزائدة والمقطع المتخطّى، ثم يعطيك تقييمًا. يعمل التعرّف على جهازك ولا يُرسل صوتك إلى أي مكان. ويحفظ «مؤشر جودة الحفظ» نتائج مراجعاتك."
+   "تُخفى الكلمات وتتلو من حفظك، فيكشف «مصحف روض» الكلمة المبدّلة والمتروكة والزائدة والمقطع المتخطّى، ثم يعطيك تقييمًا. يعمل التعرّف على جهازك ولا يُرسل صوتك إلى أي مكان. ويحفظ «مؤشر جودة الحفظ» نتائج مراجعاتك."
   ]
  ],
  [
@@ -2290,6 +2305,29 @@ const ABOUT = [
   ]
  ],
  [
+  "أثر التسميع",
+  [
+   "في مراجعة الحفظ: كل كلمة تخطئ فيها تبقى عليها علامة صفراء بعد انتهاء المراجعة، كأنك علّمتها بقلم في مصحفك. فإذا قرأت بعد أيام رأيت مواضع ضعفك أمامك دون أن تبحث عنها.",
+   "والعلامة تشتدّ كلما تكرّر الخطأ في الكلمة نفسها، وتخفّ كلما سمّعتها صحيحة، حتى تزول تمامًا. فهي أثرٌ يمحوه إتقانك.",
+   "وتُظهرها أو تُخفيها أو تمحوها كلها من ⚙ الإعدادات ← «أثر التسميع»."
+  ]
+ ],
+ [
+  "المشاركة",
+  [
+   "من قائمة الآية (بالضغط المطوّل) زر «مشاركة»: تخرج بطاقة صورة بألوان المصحف، فيها الآية بالرسم العثماني وعزوها إلى سورتها، واسم الموقع وعلامته ورابطه. وفيها مقاسان: مربّعة للواتساب والمجموعات، وقصة طويلة لحالة الواتساب وسناب شات.",
+   "ومعها زر ينسخ نص الآية وعزوها ورابطًا يفتح الموقع على الآية نفسها، فمن ضغط الرابط وجدها أمامه."
+  ]
+ ],
+ [
+  "الخصوصية",
+  [
+   "«مصحف روض» ليس فيه حساب ولا تسجيل دخول، وليس له خادم يحفظ عنك شيئًا. فموضع قراءتك وورْدك وعلامة وقوفك وسجل مراجعة حفظك كلها في جهازك وحده، لا تُرسل إلى أحد — ولا نسخة احتياطية لها عندنا، فإن مسحت بيانات المتصفح ضاعت.",
+   "وما يخرج من جهازك أربعة لا خامس لها: التلاوات تُجلب من everyayah.com حين تشغّلها، وملفات محرّك مراجعة الحفظ تُنزَّل مرة واحدة من tilawa.dev (وصوتك نفسه لا يُرفع، بل يُقارَن داخل جهازك)، والأوامر الصوتية تستعمل خدمة التعرّف على الكلام في متصفحك وبعض المتصفحات ترسل الصوت إلى خوادمها، وعدّاد زيارات بلا كوكيز ولا تتبّع.",
+   "والتفصيل كله في ⚙ الإعدادات ← «سياسة الخصوصية»."
+  ]
+ ],
+ [
   "للمراسلة والاقتراحات",
   [
    "muslm111@gmail.com"
@@ -2298,7 +2336,7 @@ const ABOUT = [
 ];
 function showAbout() {
   sheet.style.height = '85vh';
-  openSheet(`<div class="title">تعريف بمثاني</div><div class="hr"></div>
+  openSheet(`<div class="title">تعريف بمصحف روض</div><div class="hr"></div>
     <div class="about">${ABOUT.map(([t, ps]) => `<h3>${esc(t)}</h3>${ps.map(p => /^\S+@\S+$/.test(p) ? `<p><a href="mailto:${p}" dir="ltr">${p}</a></p>` : /^https?:\/\/\S+$/.test(p) ? `<p><a href="${p}" target="_blank" rel="noopener" dir="ltr">${p}</a></p>` : `<p>${esc(p)}</p>`).join('')}`).join('')}</div>`);
 }
 
@@ -2307,18 +2345,22 @@ function showSettings() {
   sheet.style.height = '';
   openSheet(`<div class="title">الإعدادات</div>
     <button class="bmrow" id="showTipsBtn" style="background:#FBF6EC;color:#7A2430">💡 عرض التلميحات</button>
-    <button class="bmrow" id="aboutBtn" style="background:#EAF3EF;color:var(--accent)">ℹ️ تعريف بمثاني</button>
+    <button class="bmrow" id="aboutBtn" style="background:#EAF3EF;color:var(--accent)">ℹ️ تعريف بمصحف روض</button>
+    <button class="bmrow" id="spotsBtn" style="background:#FBF2D9;color:#8a6a1e">🖍 أثر التسميع</button>
+    <button class="bmrow" id="privacyBtn" style="background:#EEF2F8;color:#2F4F7A">🔒 سياسة الخصوصية</button>
     ${SCAN ? `<button class="bmrow" id="scanBtn" style="background:#F4EFE3;color:#6B4E16">🖼 صفحات المصحف: ${store.get('scan', true) ? 'صور مصحف المدينة ١٤٤١' : 'الخط'}</button>` : ''}
     <button class="bmrow" id="memStatsBtn" style="background:#F4EFE3;color:#6B4E16">📈 مؤشر جودة الحفظ</button>
     <button class="bmrow" id="visionBtn" style="background:#EEF2F8;color:#2F4F7A">👓 مقاس النظر: ${visionLabel(store.get('vision', 0))}</button>
     <button class="bmrow" id="colorsBtn" style="background:#F3EEF8;color:#4A2F6B">🎨 ألوان صفحات المصحف</button>
     ${canFull() && !isStandalone() ? `<button class="bmrow" id="fullBtn" style="background:#EAF3EF;color:var(--accent)">⛶ ${inFull() ? 'الخروج من ملء الشاشة' : 'ملء الشاشة دون شريط العنوان'}</button>` : ''}
-    ${!isStandalone() ? `<button class="bmrow" id="instBtn" style="background:#FBF6EC;color:#6B4E16">📲 تثبيت «مثاني» على الشاشة الرئيسية</button>` : ''}`);
+    ${!isStandalone() ? `<button class="bmrow" id="instBtn" style="background:#FBF6EC;color:#6B4E16">📲 تثبيت «مصحف روض» على الشاشة الرئيسية</button>` : ''}`);
   if ($('#fullBtn')) $('#fullBtn').onclick = () => {
     const on = !inFull(); closeAll(); if (on) enterFull(); else exitFull();
   };
   $('#showTipsBtn').onclick = () => { store.set('hideTips', false); closeAll(); showTips(); };
   $('#aboutBtn').onclick = showAbout;
+  $('#spotsBtn').onclick = showSpots;
+  $('#privacyBtn').onclick = () => { closeAll(); if (!window.open('privacy.html', '_blank', 'noopener')) location.href = 'privacy.html'; };
   $('#visionBtn').onclick = showVision;
   $('#colorsBtn').onclick = showColors;
   $('#memStatsBtn').onclick = showMemStats;
@@ -2475,3 +2517,320 @@ $('#hPage').onclick = () => {
 };
 
 boot().catch(e => { $('#loading').textContent = 'تعذّر تحميل بيانات المصحف: ' + e.message; });
+
+// ======================= حركة النوافذ والشريط =======================
+// مبنية على مبادئ واجهات أبل: التتبّع واحدٌ لواحد مع الإصبع، ومقاطعة الحركة في أي لحظة،
+// وإسقاط السرعة لتحديد مكان الاستقرار بدل القفز إلى أقرب حدّ.
+(function () {
+  const sh = document.getElementById('sheet'), vl = document.getElementById('veil'), top = document.getElementById('top');
+  if (!sh) return;
+  const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ١. حافّة الشريط العلوي تظهر حين يمرّ تحته محتوى فقط
+  const markEdge = () => {
+    const s = document.querySelector(mode === 'text' ? '#tscroller' : '#scroller');
+    if (top && s) top.classList.toggle('scrolled', s.scrollTop > 4);
+  };
+  for (const id of ['#scroller', '#tscroller']) {
+    const s = document.querySelector(id);
+    if (s) s.addEventListener('scroll', markEdge, { passive: true });
+  }
+
+  // ٢. ظهور النافذة: يُضاف الصنف عند كل فتح، ويُزال بعد انتهاء الحركة
+  new MutationObserver(() => {
+    if (sh.hidden) { sh.classList.remove('sheet-in', 'dragging'); sh.style.transform = ''; sh.dataset.shown = ''; return; }
+    if (sh.dataset.shown === '1') return;
+    sh.dataset.shown = '1';
+    sh.classList.add('sheet-in');
+    setTimeout(() => sh.classList.remove('sheet-in'), 500);
+  }).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
+
+  // ٣. السحب للإغلاق: من المقبض أو من أعلى النافذة، فلا يزاحم تمرير محتواها
+  const DISMISS_RATIO = 0.28, DISMISS_V = 520;       // نسبة الارتفاع، أو سرعة الإفلات بالبكسل/ثانية
+  const project = (v, d = 0.998) => (v / 1000) * d / (1 - d);   // دالة إسقاط السرعة التي تستعملها أبل
+  const rubber = (over, dim, c = .55) => (over * dim * c) / (dim + c * Math.abs(over));
+  let drag = null;
+
+  sh.addEventListener('pointerdown', e => {
+    if (noMotion() || sh.classList.contains('center')) return;
+    const r = sh.getBoundingClientRect();
+    const onGrip = e.target.closest && e.target.closest('.grip');
+    const nearTop = e.clientY - r.top < 56;
+    if (!onGrip && !(nearTop && sh.scrollTop <= 0)) return;
+    if (e.target.closest && e.target.closest('button, input, a')) return;
+    drag = { id: e.pointerId, y0: e.clientY, h: r.height, dy: 0, hist: [[performance.now(), e.clientY]] };
+    sh.setPointerCapture(e.pointerId);
+    sh.classList.add('dragging');
+  });
+
+  sh.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    let dy = e.clientY - drag.y0;
+    if (dy < 0) dy = -rubber(-dy, drag.h);          // مقاومة متدرّجة لأعلى بدل التوقّف الجاف
+    drag.dy = dy;
+    sh.style.transform = `translateY(${dy}px)`;      // تتبّع واحدٌ لواحد طوال السحب
+    drag.hist.push([performance.now(), e.clientY]);
+    if (drag.hist.length > 6) drag.hist.shift();
+  });
+
+  const endDrag = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    sh.classList.remove('dragging');
+    const h = drag.hist, a = h[0], b = h[h.length - 1];
+    const dt = Math.max(1, b[0] - a[0]);
+    const v = (b[1] - a[1]) / dt * 1000;             // بكسل في الثانية
+    const landing = drag.dy + project(v);            // إلى أين يذهب لا أين أُفلت
+    const go = landing > drag.h * DISMISS_RATIO || v > DISMISS_V;
+    drag = null;
+    if (go) {
+      sh.style.transition = `transform 260ms var(--ease-sheet)`;
+      sh.style.transform = `translateY(100%)`;
+      setTimeout(() => { sh.style.transition = ''; sh.style.transform = ''; try { closeAll(); } catch (_) { sh.hidden = true; if (vl) vl.hidden = true; } }, 240);
+    } else {
+      sh.style.transition = `transform 320ms var(--ease-sheet)`;
+      sh.style.transform = '';
+      setTimeout(() => { sh.style.transition = ''; }, 340);
+    }
+  };
+  sh.addEventListener('pointerup', endDrag);
+  sh.addEventListener('pointercancel', endDrag);
+})();
+
+// ======================= المشاركة: بطاقة الآية وروابطها =======================
+// بطاقة صورة بألوان المصحف فيها الآية وعزوها وهوية الموقع، بمقاسين:
+// مربّعة ١٠٨٠×١٣٥٠ للواتساب والمجموعات، وقصة ١٠٨٠×١٩٢٠ لحالة الواتساب وسناب شات.
+// النص القرآني يُرسم كما هو من بيانات المجمع، ولا يُعاد تشكيله ولا تُحذف منه علامة.
+const SITE_NAME = 'مصحف روض';
+const SITE_URL = location.origin + location.pathname.replace(/[^/]*$/, '');
+const SHARE_SIZES = {
+  square: { w: 1080, h: 1080, label: 'مربّعة', hint: 'واتساب وتويتر' },
+  tall:   { w: 1080, h: 1350, label: 'طولية', hint: 'المجموعات وانستغرام' },
+  story:  { w: 1080, h: 1920, label: 'قصة',   hint: 'حالة الواتساب وسناب شات' },
+};
+let shareKind = 'square';
+
+// رابط يفتح الموقع على الآية نفسها
+const ayahLink = (s, a) => `${SITE_URL}?s=${s}&a=${a}`;
+const pageLink = p => `${SITE_URL}?p=${p}`;
+
+function openShareLink() {
+  const q = new URLSearchParams(location.search);
+  const s = +q.get('s'), a = +q.get('a'), p = +q.get('p');
+  if (!(s > 0 && a > 0) && !(p > 0)) return false;
+  history.replaceState(null, '', location.pathname);
+  try {
+    if (s > 0 && a > 0) { goToAyah(s, a, true); setTimeout(() => setSelected([s, a]), 400); }
+    else goToPageAny(Math.min(604, p));
+  } catch (_) { return false; }
+  return true;
+}
+
+// يلفّ النص على أسطر لا يتجاوز عرضها المتاح
+function wrapLines(ctx, text, maxW) {
+  const words = text.split(' '); const lines = []; let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function shareCanvas(s, a, kind) {
+  const { w, h } = SHARE_SIZES[kind];
+  const text = await ayahText(s, a);
+  await document.fonts.ready;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  g.direction = 'rtl'; g.textAlign = 'center';
+
+  // الورقة وإطارها
+  g.fillStyle = '#FBF7EC'; g.fillRect(0, 0, w, h);
+  const grd = g.createRadialGradient(w * .12, h * .06, 0, w * .12, h * .06, w * .9);
+  grd.addColorStop(0, 'rgba(31,92,74,.08)'); grd.addColorStop(1, 'rgba(31,92,74,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  const m = Math.round(w * .046), rr = 44;
+  g.strokeStyle = 'rgba(176,138,62,.45)'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(m, m, w - m * 2, h - m * 2, rr); g.stroke();
+
+  // الهوية في الأعلى
+  const top = kind === 'story' ? h * .16 : kind === 'tall' ? h * .13 : h * .155;
+  try {
+    const ic = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'icons/icon-192.png'; });
+    const is = Math.round(w * .115), ix = w / 2 - is / 2, iy = top - is - 26;
+    g.save(); g.beginPath(); g.roundRect(ix, iy, is, is, is * .24); g.clip();
+    g.drawImage(ic, ix, iy, is, is); g.restore();
+  } catch (_) {}
+  g.fillStyle = '#1F5C4A'; g.font = `700 ${Math.round(w * .052)}px Markazi, serif`;
+  g.fillText(SITE_NAME, w / 2, top + Math.round(w * .016));
+
+  // الآية: يصغر الخط حتى يتسع في الإطار
+  const boxW = w - m * 2 - Math.round(w * .13);
+  const boxTop = top + Math.round(h * (kind === 'square' ? .045 : .06));
+  const boxBot = h - (kind === 'story' ? h * .20 : kind === 'tall' ? h * .17 : h * .21);
+  let fs = Math.round(w * .085), lines = [];
+  for (; fs > Math.round(w * .022); fs -= 2) {
+    g.font = `${fs}px hafs, serif`;
+    lines = wrapLines(g, text, boxW);
+    if (lines.length * fs * 1.82 <= boxBot - boxTop) break;
+  }
+  const lh = fs * 1.82, startY = boxTop + (boxBot - boxTop - lines.length * lh) / 2 + fs;
+  g.fillStyle = '#131a17';
+  lines.forEach((ln, i) => g.fillText(ln, w / 2, startY + i * lh));
+
+  // زخرفة بين النص والعزو
+  const ruleY = boxBot + Math.round(h * .012);
+  g.strokeStyle = '#B08A3E'; g.lineWidth = 4; g.beginPath();
+  g.moveTo(w / 2 - 54, ruleY); g.lineTo(w / 2 + 54, ruleY); g.stroke();
+
+  // العزو والرابط
+  g.fillStyle = '#B08A3E'; g.font = `600 ${Math.round(w * .042)}px Markazi, serif`;
+  g.fillText(`سورة ${D.surahs[s - 1]} — الآية ${AR(a)}`, w / 2, ruleY + Math.round(h * .045));  // شرطة لا نقطة: النقطة تُقرأ صفرًا بجوار الأرقام العربية
+  g.fillStyle = '#66727A'; g.font = `${Math.round(w * .030)}px Markazi, serif`;
+  g.fillText(SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, ''), w / 2, h - m - Math.round(h * .028));
+  return cv;
+}
+
+function canvasBlob(cv) { return new Promise(r => cv.toBlob(r, 'image/png', .95)); }
+
+async function doShare(s, a, how) {
+  const btns = [...document.querySelectorAll('#shSend, #shSave')];
+  btns.forEach(b => b && (b.disabled = true));
+  try {
+    const cv = await shareCanvas(s, a, shareKind);
+    const blob = await canvasBlob(cv);
+    const name = `${SITE_NAME}-${s}-${a}.png`;
+    const file = new File([blob], name, { type: 'image/png' });
+    const payload = { files: [file], title: ayahTitle(s, a), text: `${ayahTitle(s, a)}\n${ayahLink(s, a)}` };
+    if (how === 'send' && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share(payload);
+    } else {
+      const url = URL.createObjectURL(blob);
+      const el = document.createElement('a'); el.href = url; el.download = name; el.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      // بعض المتصفحات تمنع التنزيل ولا تخبر الصفحة، فلا نقول «حُفظت» لما لا نعلمه
+      toast('إن لم يبدأ التنزيل، فاضغط مطوّلًا على البطاقة واحفظ الصورة');
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast('تعذّرت المشاركة، فجرّب «حفظ الصورة»');
+  } finally { btns.forEach(b => b && (b.disabled = false)); }
+}
+
+async function shareRefresh(s, a) {
+  const box = $('#shPrev'); if (!box) return;
+  const cv = await shareCanvas(s, a, shareKind);
+  // صورة لا لوحة رسم: الضغط المطوّل على الصورة يحفظها في كل المتصفحات، ولا يفعل ذلك مع canvas
+  const im = new Image();
+  im.src = cv.toDataURL('image/png');
+  im.alt = 'بطاقة ' + ayahTitle(s, a);
+  im.className = 'shimg';
+  box.innerHTML = '';
+  box.appendChild(im);
+}
+
+async function showShare(s, a) {
+  setSelected([s, a]);
+  const t = await ayahText(s, a);
+  sheet.style.height = '';
+  openSheet(`
+    <div class="small">مشاركة</div>
+    <div class="title">${ayahTitle(s, a)}</div>
+    <div class="shsizes">
+      ${Object.entries(SHARE_SIZES).map(([k, v]) => `<button class="shsize${k === shareKind ? ' on' : ''}" data-k="${k}">${v.label}<small>${v.hint}</small></button>`).join('')}
+    </div>
+    <div id="shPrev" class="shprev"><div class="small" style="text-align:center;padding:30px">تُجهَّز البطاقة…</div></div>
+    <div class="small shhint">واضغط مطوّلًا على البطاقة لحفظها في صورك</div>
+    <div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap">
+      <button class="tb fill" id="shSend">مشاركة البطاقة</button>
+      <button class="tb out" id="shSave">حفظ الصورة</button>
+      <button class="tb out" id="shCopy">نسخ النص والرابط</button>
+    </div>`);
+  shareRefresh(s, a);
+  sheet.querySelectorAll('.shsize').forEach(b => b.onclick = () => {
+    shareKind = b.dataset.k;
+    sheet.querySelectorAll('.shsize').forEach(x => x.classList.toggle('on', x.dataset.k === shareKind));
+    shareRefresh(s, a);
+  });
+  $('#shSend').onclick = () => doShare(s, a, 'send');
+  $('#shSave').onclick = () => doShare(s, a, 'save');
+  $('#shCopy').onclick = () => copyText(`﴿${t}﴾ [سورة ${D.surahs[s - 1]}: ${AR(a)}]\n${ayahLink(s, a)}`);
+}
+
+// ======================= أثر التسميع =======================
+// علامة صفراء تبقى على الكلمة التي أخطأ فيها القارئ أثناء مراجعة الحفظ،
+// كأنه علّمها بقلم في مصحفه. تشتدّ بتكرار الخطأ، وتخفّ بالإصابة حتى تزول.
+const SPOT_MAX = 1500;        // حدّ أعلى للمواضع المحفوظة، تُسقَط أقدمها عند تجاوزه
+let SPOTS = null;
+
+function spotsLoad() {
+  if (!SPOTS) { const o = store.get('memSpots', {}); SPOTS = new Map(Object.entries(o && typeof o === 'object' ? o : {})); }
+  return SPOTS;
+}
+function spotsSave() { try { store.set('memSpots', Object.fromEntries(spotsLoad())); } catch (_) {} }
+const spotsOn = () => store.get('spots', true);
+
+function spotPaint(root = document) {
+  const S = spotsLoad(), on = spotsOn();
+  for (const el of root.querySelectorAll('.w[data-a],.tw[data-a]')) {
+    const v = on ? S.get(el.dataset.a + ':' + el.dataset.w) : null;
+    el.classList.toggle('mspot', !!v);
+    if (v) el.dataset.spot = Math.min(3, v.n || 1); else delete el.dataset.spot;
+  }
+}
+
+// تُستدعى عند نهاية الجلسة: ما أُخطئ فيه يشتدّ، وما سُمِّع صحيحًا يخفّ
+function spotCommit(errs) {
+  const S = spotsLoad(), bad = new Set();
+  for (const e of errs) {
+    const k = memKey(e.location.surah, e.location.ayah, e.location.word);
+    if (e.errorClass === 'skipped_passage') {
+      const [a, b] = memSkipRange(k);
+      if (a != null) { for (let j = a; j <= b; j++) if (MEM.keys[j]) bad.add(MEM.keys[j]); } else bad.add(k);
+    } else bad.add(k);
+  }
+  for (let i = 0; i <= MEM.upto; i++) {
+    const k = MEM.keys[i]; if (!k) continue;
+    if (bad.has(k)) { const v = S.get(k) || { n: 0 }; v.n = Math.min(9, (v.n || 0) + 1); v.t = Date.now(); S.set(k, v); }
+    else if (S.has(k)) { const v = S.get(k); v.n = (v.n || 1) - 1; if (v.n <= 0) S.delete(k); else { v.t = Date.now(); S.set(k, v); } }
+  }
+  if (S.size > SPOT_MAX) for (const [k] of [...S.entries()].sort((a, b) => (a[1].t || 0) - (b[1].t || 0)).slice(0, S.size - SPOT_MAX)) S.delete(k);
+  spotsSave(); spotPaint();
+}
+
+function spotStats() {
+  const S = spotsLoad(), su = new Map();
+  for (const [k, v] of S) { const s = +k.split(':')[0]; su.set(s, (su.get(s) || 0) + 1); }
+  return { n: S.size, surahs: [...su.entries()].sort((a, b) => b[1] - a[1]) };
+}
+
+function showSpots() {
+  const st = spotStats(), on = spotsOn();
+  sheet.style.height = '';
+  openSheet(`
+    <div class="small">أثر التسميع</div>
+    <div class="title">${st.n ? `${arCount(st.n, 'موضع', 'موضعان', 'مواضع')}` : 'لا مواضع بعد'}</div>
+    <div class="small" style="line-height:1.8">
+      كل كلمة تخطئ فيها أثناء مراجعة الحفظ تبقى عليها علامة صفراء، كأنك علّمتها بقلم في مصحفك.
+      تشتدّ كلما تكرّر الخطأ فيها، وتخفّ كلما سمّعتها صحيحة، حتى تزول.
+    </div>
+    ${st.n ? `<div class="list" style="margin-top:8px">${st.surahs.slice(0, 12).map(([s, n]) =>
+      `<button class="item" data-s="${s}">سورة ${D.surahs[s - 1]}<span class="p">${arCount(n, 'موضع', 'موضعان', 'مواضع')}</span></button>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+      <button class="tbtn ${on ? 'mainb' : ''}" id="spToggle">${on ? '👁 الأثر ظاهر' : '👁‍🗨 الأثر مخفي'}</button>
+      ${st.n ? '<button class="tbtn" id="spClear">مسح الأثر كله</button>' : ''}
+    </div>`);
+  $('#spToggle').onclick = () => { store.set('spots', !spotsOn()); spotPaint(); showSpots(); };
+  const c = $('#spClear');
+  if (c) c.onclick = () => {
+    if (c.dataset.sure !== '1') { c.dataset.sure = '1'; c.textContent = 'تأكيد المسح؟'; c.classList.add('mainb'); return; }
+    spotsLoad().clear(); spotsSave(); spotPaint(); toast('مُحي أثر التسميع'); showSpots();
+  };
+  sheet.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const s = +b.dataset.s, S = spotsLoad();
+    const first = [...S.keys()].filter(k => +k.split(':')[0] === s).sort((x, y) => (+x.split(':')[1]) - (+y.split(':')[1]))[0];
+    if (!first) return;
+    const [, a] = first.split(':').map(Number);
+    closeAll(); goToAyah(s, a, true);
+  });
+}

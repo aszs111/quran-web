@@ -1,16 +1,57 @@
 {
-  "name": "مثاني",
-  "short_name": "مثاني",
+  "name": "مصحف روض",
+  "short_name": "مصحف روض",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "background_color": "#FBF7EC",
   "theme_color": "#FBF7EC",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "مصحف بتمرير عمودي متصل، مع تلاوات وتفسير ومعاني كلمات وتدبرات ومراجعة حفظ وورد.",
+  "categories": [
+    "books",
+    "education",
+    "lifestyle"
+  ],
+  "screenshots": [
+    {
+      "src": "screens/narrow-1.png",
+      "sizes": "412x915",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "المصحف بتمرير عمودي متصل"
+    },
+    {
+      "src": "screens/narrow-2.png",
+      "sizes": "412x915",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "فهرس السور والأجزاء"
+    },
+    {
+      "src": "screens/wide-1.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "المصحف على شاشة عريضة"
+    }
   ]
 }

@@ -21,6 +21,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: بناء الموقع
         run: ./scripts/build_site.sh
+
+      # بوابة الجودة: تفشل فلا يُنشر شيء (T-10)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: تجهيز أداة الفحص
+        run: |
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: بوابة الجودة قبل النشر
+        run: node scripts/ci/gate.mjs
+      - name: لقطات البوابة
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-shots
+          path: shots/
+          if-no-files-found: ignore
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
