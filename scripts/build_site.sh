@@ -13,6 +13,14 @@ curl -sfL --retry 3 -o src/hafsData_v18.json https://raw.githubusercontent.com/t
 curl -sfL --retry 3 -o src/hafs.woff2 https://raw.githubusercontent.com/thetruetruth/quran-data-kfgqpc/$HAFS_SHA/hafs/font/hafs.18.woff2
 python3 scripts/prepare_assets.py src/layout src/tafsir site/data --no-fonts
 cp scripts/line_widths.json site/data/
+
+# تصحيح إملائي في أسماء السور كما ترد من المصدر: «ابراهيم» بلا همزة
+python3 - <<'FIXPY'
+import json, pathlib
+p = pathlib.Path('site/data/surahs.json')
+d = json.loads(p.read_text(encoding='utf-8'))
+p.write_text(json.dumps([{'ابراهيم': 'إبراهيم'}.get(x, x) for x in d], ensure_ascii=False), encoding='utf-8')
+FIXPY
 python3 scripts/prepare_text.py src/hafsData_v18.json site/data
 cp -r static/. site/
 cp src/hafs.woff2 site/fonts/hafs.woff2

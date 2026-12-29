@@ -479,3 +479,104 @@ body.ptone .scanimg { mix-blend-mode: normal; filter: url(#pgTone); }
 }
 
 #hSurah, #hJuz { text-overflow: clip; }
+
+/* ======================= الطبقة البصرية: مواد وحركة =======================
+   مبنية على مبادئ واجهات أبل: استجابة فورية للمس، وحركة قابلة للمقاطعة،
+   ومواد شفافة تدلّ على الترتيب، واحترام تفضيلات الحركة والشفافية والتباين.
+   كلها إضافات فوق الأنماط السابقة، فحذف هذا القسم يعيد الواجهة كما كانت. */
+
+:root {
+  --ease-sheet: cubic-bezier(.32, .72, 0, 1);  /* منحنى يحاكي نابضًا مُخمَّدًا تمامًا، بلا ارتداد */
+  --mat-blur: 22px;
+}
+
+/* ١. استجابة فورية: الأثر على الضغط لا على الإفلات */
+button { transition: transform 110ms ease-out, opacity 110ms ease-out, background-color 150ms ease; }
+button:active { transform: scale(.97); }
+.bmrow:active, .item:active { background-color: rgba(31, 92, 74, .10); }
+.xclose:active, .hsearch:active, .hmode:active { opacity: .6; }
+
+/* ٢. تتبّع لوحة المفاتيح: حلقة تركيز واضحة لم تكن موجودة */
+:where(button, a, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px;
+}
+
+/* ٣. الشريط العلوي مادة شفافة لا شريطًا مصمتًا، وحافّته تظهر عند التمرير فقط */
+#top {
+  background: color-mix(in srgb, var(--bg) 74%, transparent);
+  -webkit-backdrop-filter: blur(var(--mat-blur)) saturate(180%);
+  backdrop-filter: blur(var(--mat-blur)) saturate(180%);
+  border-bottom-color: transparent;
+  transition: border-bottom-color 240ms ease, box-shadow 240ms ease;
+}
+#top.scrolled { border-bottom-color: rgba(102, 114, 122, .16); box-shadow: 0 8px 20px -18px rgba(0, 0, 0, .65); }
+
+/* ٤. النوافذ مادة أثقل من الشريط، لأن سطحها أكبر: ضباب أعمق وظلّ أعمق */
+#sheet {
+  background: color-mix(in srgb, var(--sheet) 86%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 -2px 60px -10px rgba(0, 0, 0, .28), 0 -1px 0 rgba(255, 255, 255, .55) inset;
+  touch-action: pan-y;
+}
+/* الحجاب يُعتم فقط ولا يُضبّب: تضبيبه فوق ضباب النافذة والشريط يُراكم ثلاث مواد شفافة فتسقط وضوح المصحف */
+#veil { background: rgba(14, 24, 20, .34); }
+
+/* ٥. المادة تتجسّد ولا تكتفي بالظهور: الضباب والحجم معًا */
+#sheet.sheet-in { animation: sheetIn 420ms var(--ease-sheet); }
+#sheet.center.sheet-in { animation: sheetInCenter 380ms var(--ease-sheet); }
+#veil:not([hidden]) { animation: veilIn 260ms ease-out; }
+@keyframes sheetIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheetInCenter { from { transform: translateY(-50%) scale(.94); opacity: 0; } to { transform: translateY(-50%) scale(1); opacity: 1; } }
+@keyframes veilIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ٦. المقبض يكبر عند السحب، فيدلّ على أنه ممسوك */
+.grip { transition: background-color 160ms ease, transform 160ms ease; }
+#sheet.dragging .grip { background: #9aa6ac; transform: scaleX(1.25); }
+#sheet.dragging { transition: none; }
+
+/* ٧. الطباعة: التتبّع يضيق كلما كبر النص، ويتّسع قليلًا في الصغير */
+.title { letter-spacing: -.012em; line-height: 1.25; }
+.small, .note, .item .p, .item .n { letter-spacing: .008em; }
+.body { text-wrap: pretty; }
+
+/* ٨. احترام تفضيلات النظام */
+@media (prefers-reduced-motion: reduce) {
+  * , *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  #sheet.sheet-in { animation: fadeOnly 180ms ease; }
+  @keyframes fadeOnly { from { opacity: 0; } to { opacity: 1; } }
+  button:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #top { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #sheet { background: var(--sheet); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #veil { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(14, 24, 20, .45); }
+}
+@media (prefers-contrast: more) {
+  #top { background: var(--bg); border-bottom: 1px solid var(--ink); }
+  #sheet { background: var(--sheet); border: 1px solid var(--ink); }
+  .item { border-bottom-color: rgba(0, 0, 0, .35); }
+  .small, .note, .hcell { color: #3a444a; }
+}
+
+/* ======================= المشاركة ======================= */
+.shsizes { display: flex; gap: 8px; margin: 8px 0 10px; }
+.shsize { flex: 1; border: 1px solid rgba(176,138,62,.45); background: transparent; border-radius: 12px;
+  padding: 8px 6px; font-size: 20px; color: var(--accent); line-height: 1.25; }
+.shsize small { display: block; font-size: 15px; color: var(--muted); margin-top: 2px; }
+.shsize.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.shsize.on small { color: #cfe3dc; }
+.shprev { max-height: 46vh; max-height: 46dvh; overflow: hidden; border-radius: 12px;
+  display: flex; justify-content: center; background: rgba(0,0,0,.03); margin-bottom: 10px; }
+.shprev canvas, .shprev .shimg { max-height: 46vh; max-height: 46dvh; width: auto; height: auto;
+  max-width: 100%; border-radius: 12px; display: block; }
+.shhint { text-align: center; margin: -4px 0 10px; }
+
+/* ======================= أثر التسميع ======================= */
+/* علامة قلم أصفر على موضع الخطأ، تشتدّ بتكرار الخطأ وتخفّ بالإصابة */
+.mspot { background: linear-gradient(transparent 10%, rgba(245,197,66,.42) 10%, rgba(245,197,66,.42) 90%, transparent 90%); border-radius: 4px; }
+.mspot[data-spot="2"] { background: linear-gradient(transparent 8%, rgba(245,190,40,.60) 8%, rgba(245,190,40,.60) 92%, transparent 92%); }
+.mspot[data-spot="3"] { background: linear-gradient(transparent 6%, rgba(242,178,20,.78) 6%, rgba(242,178,20,.78) 94%, transparent 94%); box-shadow: 0 2px 0 rgba(176,138,62,.55); }
+.page.scan .mspot { mix-blend-mode: multiply; }
+/* علامات الجلسة الجارية أولى بالظهور من الأثر الباقي */
+.mspot.mwrong, .mspot.momit, .mspot.madd, .mspot.mskip { background-image: none; }

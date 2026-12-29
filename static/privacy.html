@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBF7EC">
+<title>سياسة الخصوصية — مصحف روض</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  @font-face { font-family: Markazi; src: url(fonts/markazi.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+  :root { --bg:#FBF7EC; --ink:#000; --muted:#66727A; --accent:#1F5C4A; --gold:#B08A3E; --card:#FBFCFE; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Markazi,"Segoe UI",system-ui,sans-serif;
+         font-size:21px; line-height:1.85; }
+  .wrap { max-width:720px; margin:0 auto; padding:18px 16px calc(40px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px;
+           padding-top:calc(10px + env(safe-area-inset-top)); margin-bottom:10px; }
+  h1 { font-size:30px; margin:0; color:var(--accent); font-weight:700; }
+  .back { flex:none; width:40px; height:40px; border-radius:50%; border:0; background:var(--card); color:var(--accent);
+          font-size:20px; line-height:40px; text-align:center; text-decoration:none; box-shadow:0 2px 8px rgba(0,0,0,.10); }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  section { background:var(--card); border-radius:14px; padding:12px 16px; margin:12px 0;
+            box-shadow:0 1px 6px rgba(0,0,0,.05); }
+  h2 { font-size:23px; margin:4px 0 6px; color:var(--accent); font-weight:700; }
+  p, li { margin:6px 0; }
+  ul { padding-inline-start:22px; margin:6px 0; }
+  .tag { display:inline-block; font-size:16px; color:var(--gold); border:1px solid rgba(176,138,62,.4);
+         border-radius:999px; padding:0 10px; margin-inline-start:6px; vertical-align:middle; line-height:1.7; }
+  a { color:var(--accent); }
+  footer { color:var(--muted); font-size:18px; text-align:center; margin-top:22px; }
+  code, .ltr { direction:ltr; unicode-bidi:isolate; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>سياسة الخصوصية</h1>
+  <a class="back" href="index.html" aria-label="إغلاق والعودة إلى المصحف">✕</a>
+</header>
+
+<p class="lead">
+  «مصحف روض» مصحف للقراءة، لا منصة لجمع البيانات. ليس فيه حساب ولا تسجيل دخول، وليس لنا خادم نحفظ عليه شيئًا عنك.
+  هذه الصفحة تبيّن بالضبط ما يبقى على جهازك، وما يخرج منه، وإلى أين.
+</p>
+
+<section>
+  <h2>ما نحفظه عنك</h2>
+  <p><strong>لا شيء عندنا.</strong> لا نملك خادمًا يخزّن بيانات القرّاء، ولا نطلب اسمًا ولا بريدًا ولا رقمًا.</p>
+</section>
+
+<section>
+  <h2>ما يبقى على جهازك وحده <span class="tag">لا يخرج</span></h2>
+  <p>يحفظ التطبيق في ذاكرة متصفحك (أو في التطبيق على جوالك) ما تحتاجه القراءة:</p>
+  <ul>
+    <li>موضع القراءة وعلامة الوقوف.</li>
+    <li>الورد والختمة وسجل الصفحات المقروءة.</li>
+    <li>سجل مراجعة الحفظ ونتائجها.</li>
+    <li>إعداداتك: القارئ، والسرعة، ومقاس النظر، والإضاءة، وطريقة العرض.</li>
+  </ul>
+  <p>
+    هذا كله على جهازك ولا يُرسل إلينا ولا إلى غيرنا.
+    <strong>وبما أنه على جهازك وحده، فليس له نسخة احتياطية عندنا:</strong>
+    إن مسحت بيانات المتصفح أو حذفت التطبيق، ضاع ورْدك وسجلّك ولا نستطيع استعادته.
+  </p>
+</section>
+
+<section>
+  <h2>ما يخرج من جهازك</h2>
+
+  <p><strong>١. التلاوات</strong> — تُجلب من موقع <span class="ltr">everyayah.com</span> لحظة تشغيلك إياها. فيصل إلى ذلك الموقع ما يصل إلى أي موقع تفتحه: عنوانك على الشبكة (IP) ونوع متصفحك والملف المطلوب. ولا نرسل إليه شيئًا عنك نحن.</p>
+
+  <p><strong>٢. مراجعة الحفظ</strong> — تحتاج إذن الميكروفون، ويُطلب منك عند أول استعمال.
+  <strong>صوتك لا يُرفع إلى أي خادم</strong>، بل يُقارن بالنص داخل جهازك. وفي أول مرة فقط تُنزَّل ملفات المحرّك من <span class="ltr">tilawa.dev</span>، ثم تبقى محفوظة في جهازك.</p>
+
+  <p><strong>٣. الأوامر الصوتية</strong> — تستعمل خدمة التعرّف على الكلام المدمجة في متصفحك.
+  <strong>وتنبيه مهم:</strong> بعض المتصفحات (ومنها Chrome) ترسل الصوت إلى خوادمها لتحويله إلى نص، فالأمر يخضع عندئذ لسياسة خصوصية ذلك المتصفح لا لسياستنا. فإن لم ترغب بذلك فلا تستعمل الأوامر الصوتية.</p>
+
+  <p><strong>٤. عدّاد الزيارات</strong> — نستعمل خدمة <span class="ltr">GoatCounter</span> لنعرف كم يُقرأ في «مصحف روض».
+  <strong>بلا كوكيز، وبلا بصمة جهاز، وبلا تتبّع عبر المواقع.</strong>
+  وما يُسجَّل: الصفحة المفتوحة، ووقتها، والموقع الذي أتيت منه، ونوع المتصفح والنظام، والبلد تقريبًا. ولا يُربط ذلك بشخص.</p>
+</section>
+
+<section>
+  <h2>ما لا نفعله</h2>
+  <ul>
+    <li>لا إعلانات ولا شبكات إعلانية.</li>
+    <li>لا بيع للبيانات ولا مشاركتها مع مُعلنين.</li>
+    <li>لا ملفات تتبّع عبر المواقع.</li>
+    <li>لا موقع جغرافي، ولا جهات اتصال، ولا صور، ولا ملفات من جهازك.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>الأذونات ولماذا</h2>
+  <ul>
+    <li><strong>الميكروفون:</strong> لمراجعة الحفظ والأوامر الصوتية وحدهما. ولا يعمل إلا حين تفتحهما بنفسك.</li>
+    <li><strong>الإنترنت:</strong> للتلاوات وصور الصفحات وتحديث التطبيق.</li>
+    <li><strong>منع إطفاء الشاشة:</strong> أثناء التمرير التلقائي، لئلا تنطفئ الشاشة وأنت تقرأ.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>الأطفال</h2>
+  <p>التطبيق مناسب لكل الأعمار، ولا يجمع بيانات تعريف من أحد، صغيرًا كان أو كبيرًا.</p>
+</section>
+
+<section>
+  <h2>حقّك في المسح</h2>
+  <p>
+    بياناتك كلها عندك، فمسحها بيدك: امسح بيانات الموقع من إعدادات متصفحك، أو امسح بيانات التطبيق من إعدادات جوالك.
+    ولا يبقى بعدها شيء، لا عندك ولا عندنا.
+  </p>
+</section>
+
+<section>
+  <h2>للتواصل</h2>
+  <p>لأي سؤال عن الخصوصية: <a href="mailto:muslm111@gmail.com" class="ltr">muslm111@gmail.com</a></p>
+</section>
+
+<footer>
+  جمعية الدعوة بالروضة · آخر تحديث: ٢١ ديسمبر ٢٠٢٦<br>
+  <a href="index.html">العودة إلى المصحف</a>
+</footer>
+
+</div>
+</body>
+</html>
