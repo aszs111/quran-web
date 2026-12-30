@@ -117,6 +117,7 @@ function pageAt(y) { // بحث ثنائي
   return lo;
 }
 function currentPos() {
+  if (!L) return 0;   // حارس: قد تُستدعى من التمرير أو الحفظ قبل اكتمال التخطيط
   const c = scroller.scrollTop + scroller.clientHeight / 2, i = pageAt(c);
   return i + Math.min(0.999, Math.max(0, (c - L.tops[i]) / L.heights[i]));
 }
@@ -173,6 +174,7 @@ function pageHTML(p) {
 }
 
 function renderPage(p) {
+  if (!L || !D) return;   // حارس: لا تُرسم صفحة قبل اكتمال التخطيط
   if (rendered.has(p)) return;
   const el = document.createElement('div');
   el.className = 'page ' + (p % 2 ? 'odd' : 'even');   // الفردية يمنى والزوجية يسرى
@@ -2822,6 +2824,7 @@ function spotStats() {
 
 function showSpots() {
   const st = spotStats(), on = spotsOn();
+
   sheet.style.height = '';
   openSheet(`
     <div class="small">أثر التسميع</div>
