@@ -74,7 +74,7 @@ async function boot() {
   }
   // رابط «الورد» (?wird=1): يفتح مباشرة على علامة الوقوف، وإلا على أول صفحة لم تُقرأ من الورد.
   // يستعمله تطبيق «سكينة» في تنبيه الورد اليومي.
-  if (!openShareLink() && !openWirdLink() && !showInstall()) showStartCards();   // رابط المشاركة، ثم تنبيه التثبيت
+  if (!openMemLink() && !openShareLink() && !openWirdLink() && !showInstall()) showStartCards();   // رابط المشاركة، ثم تنبيه التثبيت
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -117,6 +117,7 @@ function pageAt(y) { // بحث ثنائي
   return lo;
 }
 function currentPos() {
+  if (!L) return 0;   // حارس: قد تُستدعى من التمرير أو الحفظ قبل اكتمال التخطيط
   const c = scroller.scrollTop + scroller.clientHeight / 2, i = pageAt(c);
   return i + Math.min(0.999, Math.max(0, (c - L.tops[i]) / L.heights[i]));
 }
@@ -173,6 +174,7 @@ function pageHTML(p) {
 }
 
 function renderPage(p) {
+  if (!L || !D) return;   // حارس: لا تُرسم صفحة قبل اكتمال التخطيط
   if (rendered.has(p)) return;
   const el = document.createElement('div');
   el.className = 'page ' + (p % 2 ? 'odd' : 'even');   // الفردية يمنى والزوجية يسرى
@@ -1180,6 +1182,22 @@ function showInstall(force) {
 }
 
 // ---------- رابط إكمال الورد (?wird=1) ----------
+// ---------- رابط مراجعة الحفظ (?mem=سورة:آية): يفتح المراجعة مباشرة على الآية ----------
+// يستعمله تطبيق أندرويد: يفتح هذا الرابط في WebView فيصل القارئ إلى المراجعة بضغطة واحدة.
+function openMemLink() {
+  const q = new URLSearchParams(location.search);
+  const v = q.get('mem');
+  if (!v) return false;
+  const [s, a] = v.split(':').map(Number);
+  if (!(s > 0 && a > 0)) return false;
+  history.replaceState(null, '', location.pathname);
+  try {
+    goToAyah(s, a, true);
+    setTimeout(() => { setSelected([s, a]); showMemStart(s, a); }, 700);
+  } catch (_) { return false; }
+  return true;
+}
+
 function openWirdLink() {
   const q = new URLSearchParams(location.search);
   if (!q.has('wird')) return false;
@@ -2806,6 +2824,7 @@ function spotStats() {
 
 function showSpots() {
   const st = spotStats(), on = spotsOn();
+
   sheet.style.height = '';
   openSheet(`
     <div class="small">أثر التسميع</div>
