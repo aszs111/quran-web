@@ -74,7 +74,7 @@ async function boot() {
   }
   // رابط «الورد» (?wird=1): يفتح مباشرة على علامة الوقوف، وإلا على أول صفحة لم تُقرأ من الورد.
   // يستعمله تطبيق «سكينة» في تنبيه الورد اليومي.
-  if (!openShareLink() && !openWirdLink() && !showInstall()) showStartCards();   // رابط المشاركة، ثم تنبيه التثبيت
+  if (!openMemLink() && !openShareLink() && !openWirdLink() && !showInstall()) showStartCards();   // رابط المشاركة، ثم تنبيه التثبيت
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -1180,6 +1180,22 @@ function showInstall(force) {
 }
 
 // ---------- رابط إكمال الورد (?wird=1) ----------
+// ---------- رابط مراجعة الحفظ (?mem=سورة:آية): يفتح المراجعة مباشرة على الآية ----------
+// يستعمله تطبيق أندرويد: يفتح هذا الرابط في WebView فيصل القارئ إلى المراجعة بضغطة واحدة.
+function openMemLink() {
+  const q = new URLSearchParams(location.search);
+  const v = q.get('mem');
+  if (!v) return false;
+  const [s, a] = v.split(':').map(Number);
+  if (!(s > 0 && a > 0)) return false;
+  history.replaceState(null, '', location.pathname);
+  try {
+    goToAyah(s, a, true);
+    setTimeout(() => { setSelected([s, a]); showMemStart(s, a); }, 700);
+  } catch (_) { return false; }
+  return true;
+}
+
 function openWirdLink() {
   const q = new URLSearchParams(location.search);
   if (!q.has('wird')) return false;
